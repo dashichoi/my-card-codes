@@ -12,9 +12,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         CardCode::class,
         CardTemplate::class,
         DeliveryRecord::class,
-        QuickSnippet::class
+        QuickSnippet::class,
+        CardTypeEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -23,6 +24,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun cardTemplateDao(): CardTemplateDao
     abstract fun deliveryRecordDao(): DeliveryRecordDao
     abstract fun quickSnippetDao(): QuickSnippetDao
+    abstract fun cardTypeDao(): CardTypeDao
 
     companion object {
         private const val DB_NAME = "cardmanager.db"
@@ -44,6 +46,31 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * 1.1.0（version=2）→ 1.2.0（version=3）：新增类型表。
+         * 先按 A/B 写入出厂类型；老用户在 SharedPreferences 里自定义过的名字
+         * 由 CardRepository.ensureDefaultTypes() 在首次启动时迁移进来。
+         */
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `card_types` (
+                        `key` TEXT PRIMARY KEY NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `sortOrder` INTEGER NOT NULL,
+                        `createdAt` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                val now = System.currentTimeMillis()
+                db.execSQL(
+                    "INSERT OR IGNORE INTO `card_types` (`key`, `name`, `sortOrder`, `createdAt`) " +
+                        "VALUES ('A', '类型 A', 0, $now), ('B', '类型 B', 1, $now)"
+                )
+            }
+        }
+
         @Volatile
         private var instance: AppDatabase? = null
 
@@ -53,7 +80,7 @@ abstract class AppDatabase : RoomDatabase() {
                 AppDatabase::class.java,
                 DB_NAME
             )
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
                 .also { instance = it }
         }

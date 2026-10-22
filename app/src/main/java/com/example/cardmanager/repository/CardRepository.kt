@@ -6,6 +6,8 @@ import com.example.cardmanager.data.CardCode
 import com.example.cardmanager.data.CardStatus
 import com.example.cardmanager.data.CardTemplate
 import com.example.cardmanager.data.CardType
+import com.example.cardmanager.data.CardTypeDefaults
+import com.example.cardmanager.data.CardTypeEntity
 import com.example.cardmanager.data.DeliveryRecord
 import com.example.cardmanager.data.DeliveryStatus
 import com.example.cardmanager.data.QuickSnippet
@@ -28,8 +30,13 @@ class CardRepository(private val db: AppDatabase) {
     private val templateDao = db.cardTemplateDao()
     private val recordDao = db.deliveryRecordDao()
     private val quickDao = db.quickSnippetDao()
+    private val typeDao = db.cardTypeDao()
 
     // ---------- 读 ----------
+
+    fun observeTypes(): Flow<List<CardTypeEntity>> = typeDao.observeAll()
+
+    suspend fun allTypes(): List<CardTypeEntity> = typeDao.getAll()
 
     fun observeCounts(): Flow<List<TypeStatusCount>> = codeDao.observeCounts()
 
@@ -56,15 +63,73 @@ class CardRepository(private val db: AppDatabase) {
 
     fun observeQuickSnippets(): Flow<List<QuickSnippet>> = quickDao.observeAll()
 
-    // ---------- 模板 ----------
+    // ---------- 类型管理 ----------
 
-    suspend fun ensureDefaultTemplates() {
-        CardType.ALL.forEach { type ->
-            if (templateDao.get(type) == null) {
-                templateDao.insertIfMissing(Defaults.template(type))
+    /**
+     * 首次启动时保证类型表非空，并把 1.1.0 存在 SharedPreferences 里的自定义名迁移进库。
+     * 同时为每个类型补齐默认模板，不覆盖用户已改内容。
+     */
+    suspend fun ensureDefaultTypes(legacyName: (String) -> String? = { null }) {
+        db.withTransaction {
+            if (typeDao.count() == 0) {
+                val now = System.currentTimeMillis()
+                typeDao.insertIfMissing(
+                    CardTypeEntity("A", legacyName("A") ?: "类型 A", 0, now)
+                )
+                typeDao.insertIfMissing(
+                    CardTypeEntity("B", legacyName("B") ?: "类型 B", 1, now)
+                )
+            }
+            typeDao.getAll().forEach { type ->
+                if (templateDao.get(type.key) == null) {
+                    templateDao.insertIfMissing(Defaults.template(type.key, type.name))
+                }
             }
         }
     }
+
+    /** 新增类型，同时建一条默认模板。key 用时间戳生成，保证稳定不重复。 */
+    suspend fun addType(name: String): CardTypeEntity = db.withTransaction {
+        val key = generateTypeKey()
+        val entity = CardTypeEntity(
+            key = key,
+            name = name.trim().ifBlank { "类型 $key" },
+            sortOrder = (typeDao.maxSortOrder() ?: 0) + 1
+        )
+        typeDao.insertIfMissing(entity)
+        templateDao.insertIfMissing(Defaults.template(key, entity.name))
+        entity
+    }
+
+    suspend fun renameType(key: String, name: String) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return
+        typeDao.rename(key, trimmed)
+    }
+
+    /**
+     * 删除类型。该类型下的卡密和历史记录保留（策略：仅隐藏），
+     * 只有模板跟着删掉。不允许删除最后一个类型。
+     */
+    suspend fun deleteType(key: String): Boolean = db.withTransaction {
+        if (typeDao.count() <= 1) return@withTransaction false
+        templateDao.deleteByType(key)
+        typeDao.delete(key) > 0
+    }
+
+    private suspend fun generateTypeKey(): String {
+        val existing = typeDao.getAll().mapTo(HashSet()) { it.key }
+        var i = 1
+        while (true) {
+            val candidate = "T$i"
+            if (candidate !in existing) return candidate
+            i++
+        }
+    }
+
+    // ---------- 模板 ----------
+
+    suspend fun ensureDefaultTemplates() = ensureDefaultTypes()
 
     suspend fun saveTemplate(type: String, name: String, content: String, tutorialUrl: String, disclaimer: String) {
         templateDao.upsert(
@@ -164,11 +229,12 @@ class CardRepository(private val db: AppDatabase) {
     }
 
     private fun isPristineDefault(template: CardTemplate): Boolean {
-        val default = Defaults.template(template.type)
-        return template.name == default.name &&
-            template.content == default.content &&
-            template.tutorialUrl == default.tutorialUrl &&
-            template.disclaimer == default.disclaimer
+        // 「出厂默认」只按内容判断，跟类型显示名无关——改名不应阻止合并覆盖默认模板
+        val probe = Defaults.template(template.type, "")
+        return template.content == probe.content &&
+            template.tutorialUrl == probe.tutorialUrl &&
+            template.disclaimer == probe.disclaimer &&
+            template.name.endsWith("模板")
     }
 
     suspend fun markShipped(recordId: Long, now: Long = System.currentTimeMillis()): Boolean {
@@ -181,6 +247,29 @@ class CardRepository(private val db: AppDatabase) {
         }
     }
 
+    /**
+     * 把备份里的类型写进类型表（已存在的 key 不覆盖本地改名）。
+     * 旧备份没有 types 字段时，从卡密/模板/历史里推导出缺失类型，用默认名补齐。
+     */
+    private suspend fun restoreTypes(types: List<CardTypeEntity>) {
+        val now = System.currentTimeMillis()
+        types.forEach { typeDao.insertIfMissing(it.copy(createdAt = if (it.createdAt > 0) it.createdAt else now)) }
+        // 从数据里推导缺失类型
+        val known = typeDao.getAll().mapTo(HashSet()) { it.key }
+        val derived = linkedSetOf<String>()
+        codeDao.getAll().forEach { derived += it.type }
+        templateDao.getAll().forEach { derived += it.type }
+        recordDao.getAll().forEach { derived += it.type }
+        var order = (typeDao.maxSortOrder() ?: 0)
+        derived.filter { it.isNotBlank() && it !in known }.forEach { key ->
+            order++
+            typeDao.insertIfMissing(CardTypeEntity(key, CardTypeDefaults.name(key), order, now))
+            if (templateDao.get(key) == null) {
+                templateDao.insertIfMissing(Defaults.template(key, CardTypeDefaults.name(key)))
+            }
+        }
+    }
+
     // ---------- 备份 ----------
 
     suspend fun exportBackup(now: Long = System.currentTimeMillis()): BackupData = db.withTransaction {
@@ -189,7 +278,8 @@ class CardRepository(private val db: AppDatabase) {
             cardCodes = codeDao.getAll(),
             templates = templateDao.getAll(),
             deliveryRecords = recordDao.getAll(),
-            quickSnippets = quickDao.getAll()
+            quickSnippets = quickDao.getAll(),
+            types = typeDao.getAll()
         )
     }
 
@@ -205,7 +295,9 @@ class CardRepository(private val db: AppDatabase) {
                 codeDao.clearAll()
                 templateDao.clearAll()
                 quickDao.clearAll()
+                typeDao.clearAll()
 
+                restoreTypes(data.types)
                 val codeRows = codeDao.insertAll(data.cardCodes)
                 val templatesAdded = data.templates.count { template ->
                     templateDao.insertIfMissing(template)
@@ -220,7 +312,8 @@ class CardRepository(private val db: AppDatabase) {
                     snippetsAdded = snippetRows.count { it != -1L }
                 )
             } else {
-                // 合并：按卡密内容对齐，避免备份里的自增 id 与本机已有 id 冲突
+                // 合并：先补齐缺失的类型，再按卡密内容对齐，避免 id 冲突
+                restoreTypes(data.types)
                 val idMap = mutableMapOf<Long, Long>()
                 var codesAdded = 0
                 data.cardCodes.forEach { backup ->

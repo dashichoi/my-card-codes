@@ -12,15 +12,18 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
-import com.example.cardmanager.data.CardType
+import com.example.cardmanager.data.AppDatabase
+import com.example.cardmanager.data.CardTypeEntity
 import com.example.cardmanager.databinding.ActivityMainBinding
-import com.example.cardmanager.databinding.DialogTypeNamesBinding
+import com.example.cardmanager.databinding.DialogTypeManagerBinding
+import com.example.cardmanager.databinding.ItemTypeManagerBinding
 import com.example.cardmanager.repository.BackupData
 import com.example.cardmanager.ui.DeliverFragment
 import com.example.cardmanager.ui.HistoryFragment
 import com.example.cardmanager.ui.InventoryFragment
 import com.example.cardmanager.ui.QuickCopyFragment
 import com.example.cardmanager.ui.TemplateFragment
+import com.example.cardmanager.ui.TypeManagerAdapter
 import com.example.cardmanager.util.BackupJson
 import com.example.cardmanager.util.Formatters
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -144,13 +147,13 @@ class MainActivity : AppCompatActivity() {
     // ---------- 跨页跳转 ----------
 
     fun openInventory(type: String) {
-        prefs.selectedType = CardType.from(type)
+        prefs.selectedType = type
         (fragments[R.id.nav_inventory] as? InventoryFragment)?.selectType(type)
         selectTab(R.id.nav_inventory)
     }
 
     fun openTemplate(type: String) {
-        prefs.selectedType = CardType.from(type)
+        prefs.selectedType = type
         selectTab(R.id.nav_template)
         (fragments[R.id.nav_template] as? TemplateFragment)?.switchType(type)
     }
@@ -279,22 +282,100 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    fun showTypeNamesDialog() {
-        val dialogBinding = DialogTypeNamesBinding.inflate(layoutInflater)
-        dialogBinding.inputA.setText(prefs.typeName(CardType.A))
-        dialogBinding.inputB.setText(prefs.typeName(CardType.B))
-
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.type_names_title)
+    /** 类型管理：新增 / 改名 / 删除。 */
+    fun showTypeManagerDialog() {
+        val dialogBinding = DialogTypeManagerBinding.inflate(layoutInflater)
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.type_names)
             .setView(dialogBinding.root, 0, 0, 0, 0)
+            .setPositiveButton(R.string.confirm, null)
+            .show()
+
+        val adapter = TypeManagerAdapter(
+            onRename = { entity -> showRenameTypeDialog(entity) },
+            onDelete = { entity -> confirmDeleteType(entity) }
+        )
+        dialogBinding.typeList.layoutManager = androidx.recyclerview.widget.LinearLayoutManager(this)
+        dialogBinding.typeList.adapter = adapter
+
+        val collectJob = lifecycleScope.launch {
+            repository.observeTypes().collect { adapter.submitList(it) }
+        }
+        dialog.setOnDismissListener { collectJob.cancel() }
+
+        dialogBinding.btnAddType.setOnClickListener {
+            val name = dialogBinding.inputNewType.text.toString().trim()
+            if (name.isEmpty()) {
+                showMessage(getString(R.string.type_manager_empty_name))
+                return@setOnClickListener
+            }
+            lifecycleScope.launch {
+                repository.addType(name)
+                prefs.notifyTypesChanged()
+                dialogBinding.inputNewType.text?.clear()
+                showMessage(getString(R.string.type_manager_added))
+            }
+        }
+    }
+
+    private fun showRenameTypeDialog(entity: CardTypeEntity) {
+        val input = android.widget.EditText(this).apply {
+            setText(entity.name)
+            setSelection(entity.name.length)
+            val pad = (24 * resources.displayMetrics.density).toInt()
+            setPadding(pad, pad / 2, pad, 0)
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(getString(R.string.type_manager_rename) + " · " + entity.name)
+            .setView(input)
             .setNegativeButton(R.string.cancel, null)
             .setPositiveButton(R.string.save) { _, _ ->
-                prefs.setTypeName(CardType.A, dialogBinding.inputA.text.toString())
-                prefs.setTypeName(CardType.B, dialogBinding.inputB.text.toString())
-                showMessage(getString(R.string.type_names_saved))
+                val newName = input.text.toString().trim()
+                if (newName.isEmpty() || newName == entity.name) return@setPositiveButton
+                lifecycleScope.launch {
+                    repository.renameType(entity.key, newName)
+                    prefs.notifyTypesChanged()
+                    showMessage(getString(R.string.type_manager_renamed))
+                }
             }
             .show()
     }
+
+    private fun confirmDeleteType(entity: CardTypeEntity) {
+        lifecycleScope.launch {
+            val unused = withContext(Dispatchers.IO) {
+                // 统计该类型卡密和历史数量，提示用户
+                val db = AppDatabase.get(this@MainActivity)
+                val codes = db.cardCodeDao().count(entity.key, "UNUSED") +
+                    db.cardCodeDao().count(entity.key, "GENERATED") +
+                    db.cardCodeDao().count(entity.key, "SHIPPED")
+                codes
+            }
+            val records = withContext(Dispatchers.IO) {
+                // 通过备份导出接口太贵，直接用 DAO 查
+                AppDatabase.get(this@MainActivity).deliveryRecordDao().countByType(entity.key)
+            }
+            MaterialAlertDialogBuilder(this@MainActivity)
+                .setTitle(R.string.type_manager_delete_title)
+                .setMessage(getString(
+                    R.string.type_manager_delete_message, entity.name, unused, records))
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.delete) { _, _ ->
+                    lifecycleScope.launch {
+                        val ok = repository.deleteType(entity.key)
+                        if (ok) {
+                            prefs.notifyTypesChanged()
+                            showMessage(getString(R.string.type_manager_deleted))
+                        } else {
+                            showMessage(getString(R.string.type_manager_delete_last))
+                        }
+                    }
+                }
+                .show()
+        }
+    }
+
+    fun showTypeNamesDialog() = showTypeManagerDialog()
 
     fun showAbout() {
         MaterialAlertDialogBuilder(this)

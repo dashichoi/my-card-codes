@@ -77,53 +77,9 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
             app:chipSpacingHorizontal="8dp"
-            app:selectionRequired="true"
+            app:selectionRequired="false"
             app:singleLine="true"
-            app:singleSelection="true">
-
-            <com.google.android.material.chip.Chip
-                android:id="@+id/chipAll"
-                style="@style/Widget.Material3.Chip.Filter"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:checked="true"
-                android:text="@string/history_filter_all"
-                android:textColor="@color/chip_text_color"
-                android:textSize="12sp"
-                app:checkedIconVisible="false"
-                app:chipBackgroundColor="@color/chip_bg_color"
-                app:chipMinHeight="34dp"
-                app:chipStrokeColor="@color/chip_stroke_color"
-                app:chipStrokeWidth="1dp" />
-
-            <com.google.android.material.chip.Chip
-                android:id="@+id/chipA"
-                style="@style/Widget.Material3.Chip.Filter"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/type_a"
-                android:textColor="@color/chip_text_color"
-                android:textSize="12sp"
-                app:checkedIconVisible="false"
-                app:chipBackgroundColor="@color/chip_bg_color"
-                app:chipMinHeight="34dp"
-                app:chipStrokeColor="@color/chip_stroke_color"
-                app:chipStrokeWidth="1dp" />
-
-            <com.google.android.material.chip.Chip
-                android:id="@+id/chipB"
-                style="@style/Widget.Material3.Chip.Filter"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/type_b"
-                android:textColor="@color/chip_text_color"
-                android:textSize="12sp"
-                app:checkedIconVisible="false"
-                app:chipBackgroundColor="@color/chip_bg_color"
-                app:chipMinHeight="34dp"
-                app:chipStrokeColor="@color/chip_stroke_color"
-                app:chipStrokeWidth="1dp" />
-        </com.google.android.material.chip.ChipGroup>
+            app:singleSelection="true" />
 
         <FrameLayout
             android:layout_width="match_parent"

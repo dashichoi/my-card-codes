@@ -193,4 +193,17 @@
 
     <string name="about_title">关于</string>
     <string name="about_message">卡密管家 %1$s\n本地运行，不需要联网，数据只保存在本机。\n建议定期在「模板 → 数据与备份」导出备份。</string>
+    <string name="type_names_sub_dynamic">当前：%1$s</string>
+    <string name="type_manager_message">类型支持新增、改名、删除。删除类型只移除入口，已发货历史会保留。</string>
+    <string name="type_manager_add_hint">新类型名称，如「月卡」</string>
+    <string name="type_manager_add">添加</string>
+    <string name="type_manager_rename">改名</string>
+    <string name="type_manager_delete_title">删除类型</string>
+    <string name="type_manager_delete_message">删除「%1$s」后，该类型的 %2$d 张卡密和 %3$d 条历史会保留在数据库中，但不再显示。确定删除？</string>
+    <string name="type_manager_delete_last">至少保留一个类型</string>
+    <string name="type_manager_added">已添加类型</string>
+    <string name="type_manager_renamed">已改名</string>
+    <string name="type_manager_deleted">已删除</string>
+    <string name="type_manager_empty_name">名称不能为空</string>
+    <string name="type_empty">请先在「类型名称」里添加类型</string>
 </resources>

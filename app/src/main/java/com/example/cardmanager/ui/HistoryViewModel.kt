@@ -5,7 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.cardmanager.CardManagerApp
 import com.example.cardmanager.R
-import com.example.cardmanager.data.CardType
+import com.example.cardmanager.data.CardTypeEntity
 import com.example.cardmanager.data.DeliveryRecord
 import com.example.cardmanager.repository.CardRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -21,13 +21,19 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+data class TypeFilterChip(
+    val key: String,   // "" = 全部
+    val name: String,
+    val count: Int
+)
+
 data class HistoryUiState(
     val records: List<DeliveryRecord> = emptyList(),
     val allCount: Int = 0,
-    val countA: Int = 0,
-    val countB: Int = 0,
+    val chips: List<TypeFilterChip> = emptyList(),
     val query: String = "",
-    val typeFilter: String? = null
+    val typeFilter: String? = null,
+    val typeNames: Map<String, String> = emptyMap()
 )
 
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
@@ -43,23 +49,31 @@ class HistoryViewModel(app: Application) : AndroidViewModel(app) {
 
     val uiState: StateFlow<HistoryUiState> = combine(
         repository.observeAllRecords(),
+        repository.observeTypes(),
         query.debounce(250).distinctUntilChanged(),
         typeFilter
-    ) { all, q, filter ->
+    ) { all, types, q, filter ->
+        // 过滤条件指向已删除类型时自动复位
+        val validFilter = filter?.takeIf { f -> types.any { it.key == f } }
         val filtered = all.filter { record ->
-            val matchType = filter == null || record.type == filter
+            val matchType = validFilter == null || record.type == validFilter
             val matchQuery = q.isBlank() ||
                 record.code.contains(q, ignoreCase = true) ||
                 record.content.contains(q, ignoreCase = true)
             matchType && matchQuery
         }
+        val chips = mutableListOf<TypeFilterChip>()
+        chips += TypeFilterChip("", "", all.size)  // 全部，name 在 Fragment 填
+        types.forEach { t ->
+            chips += TypeFilterChip(t.key, t.name, all.count { it.type == t.key })
+        }
         HistoryUiState(
             records = filtered,
             allCount = all.size,
-            countA = all.count { it.type == CardType.A },
-            countB = all.count { it.type == CardType.B },
+            chips = chips,
             query = q,
-            typeFilter = filter
+            typeFilter = validFilter,
+            typeNames = types.associate { it.key to it.name }
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HistoryUiState())
 

@@ -6,7 +6,6 @@ import android.text.Spanned
 import android.text.style.ForegroundColorSpan
 import android.util.TypedValue
 import android.view.HapticFeedbackConstants
-import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
@@ -22,11 +21,11 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.example.cardmanager.CardManagerApp
 import com.example.cardmanager.MainActivity
 import com.example.cardmanager.R
-import com.example.cardmanager.data.CardType
 import com.example.cardmanager.databinding.FragmentDeliverBinding
+import com.example.cardmanager.ui.view.PillSpan
+import com.example.cardmanager.ui.view.TypeCardView
 import com.example.cardmanager.util.Formatters
 import com.example.cardmanager.util.TemplateRenderer
-import com.example.cardmanager.ui.view.PillSpan
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.launch
 import android.graphics.Typeface
@@ -43,13 +42,11 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         _binding = FragmentDeliverBinding.bind(view)
 
-        binding.typeCardA.setOnClickListener { viewModel.selectType(CardType.A) }
-        binding.typeCardB.setOnClickListener { viewModel.selectType(CardType.B) }
-
         binding.btnPrimary.setOnClickListener {
             val state = viewModel.uiState.value
             when {
                 state.currentRecord != null -> viewModel.copyCurrent()
+                state.type.isEmpty() -> (activity as? MainActivity)?.showMessage(getString(R.string.type_empty))
                 state.unused <= 0 -> (activity as? MainActivity)?.openInventory(state.type)
                 else -> confirmGenerate()
             }
@@ -80,17 +77,27 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
     }
 
     private fun render(state: DeliverUiState) {
-        val nameA = requireContext().typeName(CardType.A)
-        val nameB = requireContext().typeName(CardType.B)
-        val currentName = requireContext().typeName(state.type)
+        // 类型卡横向滚动，数量动态
+        val row = binding.typeCardRow
+        row.removeAllViews()
+        val density = resources.displayMetrics.density
+        state.types.forEachIndexed { index, stat ->
+            val card = TypeCardView(requireContext())
+            val width = if (state.types.size <= 2) 0 else (148 * density).toInt()
+            val params = LinearLayout.LayoutParams(
+                if (width == 0) 0 else width,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                if (width == 0) weight = 1f
+                if (index > 0) marginStart = (12 * density).toInt()
+            }
+            card.layoutParams = params
+            card.bind(stat.key, stat.name, stat.unused, stat.generated, stat.shipped, stat.key == state.type)
+            card.setOnClickListener { viewModel.selectType(stat.key) }
+            row.addView(card)
+        }
 
-        binding.typeCardA.bind(
-            CardType.A, nameA, state.unusedA, state.generatedA, state.shippedA, state.type == CardType.A
-        )
-        binding.typeCardB.bind(
-            CardType.B, nameB, state.unusedB, state.generatedB, state.shippedB, state.type == CardType.B
-        )
-
+        val currentName = state.currentTypeName
         binding.sectionLabel.text = getString(R.string.deliver_section, currentName)
 
         val record = state.currentRecord
@@ -120,15 +127,13 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
                 getString(R.string.deliver_stock_change, state.unused + 1, state.unused)
         }
 
-        // 主按钮
         when {
             record != null -> {
                 binding.btnPrimary.text = getString(R.string.deliver_copy_again)
                 binding.btnPrimary.setIconResource(R.drawable.ic_copy)
             }
             state.unused <= 0 -> {
-                binding.btnPrimary.text =
-                    getString(R.string.deliver_generate_empty, currentName)
+                binding.btnPrimary.text = getString(R.string.deliver_generate_empty, currentName)
                 binding.btnPrimary.setIconResource(R.drawable.ic_plus)
             }
             else -> {
@@ -136,14 +141,13 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
                 binding.btnPrimary.setIconResource(R.drawable.ic_copy)
             }
         }
-        binding.btnPrimary.isEnabled = !state.busy
+        binding.btnPrimary.isEnabled = !state.busy && state.type.isNotEmpty()
         binding.btnMarkShipped.isVisible = record != null
         binding.btnMarkShipped.isEnabled = !state.busy
         binding.actionNote.text = getString(
             if (record != null) R.string.deliver_note_generated else R.string.deliver_note_idle
         )
 
-        // 最近一条
         val latest = state.latestRecord
         binding.recentCard.isVisible = latest != null
         if (latest != null) {
@@ -169,10 +173,8 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
                 textView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
                 textView.typeface = Typeface.DEFAULT
                 textView.setPadding(
-                    (10 * density).toInt(),
-                    (8 * density).toInt(),
-                    (10 * density).toInt(),
-                    (8 * density).toInt()
+                    (10 * density).toInt(), (8 * density).toInt(),
+                    (10 * density).toInt(), (8 * density).toInt()
                 )
                 textView.text = segment.text
             } else {
@@ -199,18 +201,11 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
             val pill = PillSpan(
                 ContextCompat.getColor(context, R.color.brand_container),
                 ContextCompat.getColor(context, R.color.brand_deep),
-                3f * density,
-                1.5f * density,
-                5f * density
+                3f * density, 1.5f * density, 5f * density
             )
             var index = text.indexOf(code)
             while (index >= 0) {
-                builder.setSpan(
-                    pill,
-                    index,
-                    index + code.length,
-                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
-                )
+                builder.setSpan(pill, index, index + code.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 index = text.indexOf(code, index + code.length)
             }
         }
@@ -218,9 +213,7 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
         Regex("https?://\\S+").findAll(text).forEach { match ->
             builder.setSpan(
                 ForegroundColorSpan(ContextCompat.getColor(context, R.color.brand)),
-                match.range.first,
-                match.range.last + 1,
-                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                match.range.first, match.range.last + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
             )
         }
         return builder
@@ -238,9 +231,8 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
                 activity.showMessage(getString(R.string.deliver_copied_again))
             }
             is DeliverEvent.NoStock -> {
-                activity.showMessage(
-                    getString(R.string.deliver_no_stock, requireContext().typeName(event.type))
-                )
+                val name = viewModel.uiState.value.types.firstOrNull { it.key == event.type }?.name ?: event.type
+                activity.showMessage(getString(R.string.deliver_no_stock, name))
                 activity.openInventory(event.type)
             }
             is DeliverEvent.Message -> activity.showMessage(event.text)
@@ -252,13 +244,7 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
         if (state.busy) return
         MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.deliver_confirm_generate_title)
-            .setMessage(
-                getString(
-                    R.string.deliver_confirm_generate_message,
-                    requireContext().typeName(state.type),
-                    state.unused
-                )
-            )
+            .setMessage(getString(R.string.deliver_confirm_generate_message, state.currentTypeName, state.unused))
             .setNegativeButton(R.string.cancel, null)
             .setPositiveButton(R.string.deliver_confirm_generate_action) { _, _ ->
                 binding.root.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
@@ -286,7 +272,7 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
             menu.add(0, MENU_ABOUT, 2, R.string.about_title)
             setOnMenuItemClickListener { item ->
                 when (item.itemId) {
-                    MENU_TYPE_NAMES -> (activity as? MainActivity)?.showTypeNamesDialog()
+                    MENU_TYPE_NAMES -> (activity as? MainActivity)?.showTypeManagerDialog()
                     MENU_BACKUP -> (activity as? MainActivity)?.showBackupDialog()
                     MENU_ABOUT -> (activity as? MainActivity)?.showAbout()
                 }

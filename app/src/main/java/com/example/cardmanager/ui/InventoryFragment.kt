@@ -1,10 +1,11 @@
 package com.example.cardmanager.ui
 
 import android.os.Bundle
-import android.view.LayoutInflater
 import android.view.View
 import android.view.WindowManager
+import android.widget.LinearLayout
 import android.widget.PopupMenu
+import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
@@ -21,7 +22,6 @@ import com.example.cardmanager.MainActivity
 import com.example.cardmanager.R
 import com.example.cardmanager.data.CardCode
 import com.example.cardmanager.data.CardStatus
-import com.example.cardmanager.data.CardType
 import com.example.cardmanager.databinding.DialogImportBinding
 import com.example.cardmanager.databinding.FragmentInventoryBinding
 import com.example.cardmanager.ui.adapter.CardCodeAdapter
@@ -78,8 +78,6 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
         binding.statGenerated.statLabel.setText(R.string.inventory_stat_generated)
         binding.statShipped.statLabel.setText(R.string.inventory_stat_shipped)
 
-        binding.tabA.setOnClickListener { viewModel.selectType(CardType.A) }
-        binding.tabB.setOnClickListener { viewModel.selectType(CardType.B) }
         binding.fabImport.setOnClickListener { showImportDialog() }
         binding.btnEmptyPaste.setOnClickListener { showImportDialog() }
         binding.btnImportFile.setOnClickListener { pickTxtFile() }
@@ -109,23 +107,63 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
     }
 
     private fun render(state: InventoryUiState) {
-        val selectedA = state.type == CardType.A
-        styleTab(
-            binding.tabAText, binding.tabAIndicator,
-            binding.tabACount, state.total(CardType.A), selectedA,
-            requireContext().typeName(CardType.A)
-        )
-        styleTab(
-            binding.tabBText, binding.tabBIndicator,
-            binding.tabBCount, state.total(CardType.B), !selectedA,
-            requireContext().typeName(CardType.B)
-        )
+        // 类型 tab 横向滚动，数量动态
+        val row = binding.typeTabRow
+        row.removeAllViews()
+        val density = resources.displayMetrics.density
+        val context = requireContext()
+        state.types.forEach { entity ->
+            val tab = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = android.view.Gravity.CENTER
+                setPadding((16 * density).toInt(), (8 * density).toInt(), (16 * density).toInt(), 0)
+                val tv = android.util.TypedValue()
+                context.theme.resolveAttribute(android.R.attr.selectableItemBackground, tv, true)
+                setBackgroundResource(tv.resourceId)
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { viewModel.selectType(entity.key) }
+            }
+            val selected = entity.key == state.type
+
+            val titleRow = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+            }
+            val title = TextView(context).apply {
+                text = entity.name
+                textSize = 13.5f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                setTextColor(ContextCompat.getColor(
+                    context, if (selected) R.color.text_primary else R.color.text_secondary))
+            }
+            val count = TextView(context).apply {
+                text = state.total(entity.key).toString()
+                textSize = 11f
+                typeface = android.graphics.Typeface.MONOSPACE
+                setTextColor(ContextCompat.getColor(
+                    context, if (selected) R.color.brand_text_muted else R.color.text_secondary))
+                setPadding((5 * density).toInt(), 0, 0, 0)
+            }
+            titleRow.addView(title)
+            titleRow.addView(count)
+
+            val indicator = View(context).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, (2.5 * density).toInt()
+                ).apply { topMargin = (8 * density).toInt() }
+                setBackgroundResource(R.drawable.bg_tab_indicator)
+                isVisible = selected
+            }
+
+            tab.addView(titleRow)
+            tab.addView(indicator)
+            row.addView(tab)
+        }
 
         binding.statUnused.statNumber.text = state.count(state.type, CardStatus.UNUSED).toString()
-        binding.statGenerated.statNumber.text =
-            state.count(state.type, CardStatus.GENERATED).toString()
-        binding.statShipped.statNumber.text =
-            state.count(state.type, CardStatus.SHIPPED).toString()
+        binding.statGenerated.statNumber.text = state.count(state.type, CardStatus.GENERATED).toString()
+        binding.statShipped.statNumber.text = state.count(state.type, CardStatus.SHIPPED).toString()
         binding.statGenerated.statNumber.setTextColor(
             ContextCompat.getColor(requireContext(), R.color.status_generated_text)
         )
@@ -133,7 +171,7 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
             ContextCompat.getColor(requireContext(), R.color.status_shipped_text)
         )
 
-        val totalAll = state.total(CardType.A) + state.total(CardType.B)
+        val totalAll = state.types.sumOf { state.total(it.key) }
         binding.subtitle.text = if (totalAll == 0) {
             getString(R.string.inventory_subtitle_empty)
         } else {
@@ -147,38 +185,19 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
         binding.fabImport.isVisible = !empty
         binding.emptyTitle.text = getString(
             R.string.inventory_empty_title,
-            requireContext().typeName(state.type)
+            state.typeName(state.type).ifBlank { state.type }
         )
-    }
-
-    private fun styleTab(
-        title: android.widget.TextView,
-        indicator: View,
-        count: android.widget.TextView,
-        total: Int,
-        selected: Boolean,
-        label: String
-    ) {
-        val context = requireContext()
-        title.text = label
-        title.setTextColor(
-            ContextCompat.getColor(context, if (selected) R.color.text_primary else R.color.text_secondary)
-        )
-        count.text = total.toString()
-        count.setTextColor(
-            ContextCompat.getColor(context, if (selected) R.color.brand_text_muted else R.color.text_secondary)
-        )
-        indicator.isVisible = selected
     }
 
     private fun showImportDialog() {
         viewLifecycleOwner.lifecycleScope.launch {
             val existing = viewModel.allCodes()
             if (!isAdded) return@launch
-            val type = viewModel.uiState.value.type
+            val state = viewModel.uiState.value
+            val type = state.type
+            val typeName = state.typeName(type)
             val dialogBinding = DialogImportBinding.inflate(layoutInflater)
-            dialogBinding.title.text =
-                getString(R.string.import_title, requireContext().typeName(type))
+            dialogBinding.title.text = getString(R.string.import_title, typeName)
 
             val dialog = MaterialAlertDialogBuilder(requireContext())
                 .setView(dialogBinding.root, 0, 0, 0, 0)
@@ -195,9 +214,7 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
                     val duplicates = parsed.totalLines - newCount
                     dialogBinding.counter.text = getString(
                         R.string.import_counter,
-                        parsed.totalLines,
-                        newCount,
-                        duplicates
+                        parsed.totalLines, newCount, duplicates
                     )
                     positive.isEnabled = newCount > 0
                     positive.text = getString(R.string.import_action, newCount)
@@ -214,7 +231,6 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
                 }
             }
 
-            dialog.setOnDismissListener { }
             dialog.window?.setSoftInputMode(
                 WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE or
                     WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
@@ -255,15 +271,11 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
     }
 
     private fun showOverflowMenu(anchor: View) {
+        val state = viewModel.uiState.value
         PopupMenu(requireContext(), anchor).apply {
             menu.add(0, MENU_IMPORT_TXT, 0, R.string.inventory_import_file)
-            menu.add(
-                0, MENU_CLEAR_UNUSED, 1,
-                getString(
-                    R.string.inventory_clear_unused,
-                    requireContext().typeName(viewModel.uiState.value.type)
-                )
-            )
+            menu.add(0, MENU_CLEAR_UNUSED, 1,
+                getString(R.string.inventory_clear_unused, state.typeName(state.type)))
             setOnMenuItemClickListener { item ->
                 when (item.itemId) {
                     MENU_IMPORT_TXT -> pickTxtFile()
@@ -283,13 +295,9 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
         }
         MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.inventory_clear_confirm_title)
-            .setMessage(
-                getString(
-                    R.string.inventory_clear_confirm_message,
-                    requireContext().typeName(state.type),
-                    count
-                )
-            )
+            .setMessage(getString(
+                R.string.inventory_clear_confirm_message,
+                state.typeName(state.type), count))
             .setNegativeButton(R.string.cancel, null)
             .setPositiveButton(R.string.confirm) { _, _ -> viewModel.clearUnused() }
             .show()
@@ -302,9 +310,7 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
                 if (outcome.added == 0) {
                     showMessage(getString(R.string.import_nothing))
                 } else {
-                    showMessage(
-                        getString(R.string.import_done, outcome.added, outcome.duplicates)
-                    )
+                    showMessage(getString(R.string.import_done, outcome.added, outcome.duplicates))
                     binding.list.scrollToPosition(0)
                 }
             }

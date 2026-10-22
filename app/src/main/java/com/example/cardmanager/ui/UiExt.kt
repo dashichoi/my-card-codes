@@ -5,22 +5,20 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.widget.TextView
 import androidx.core.content.ContextCompat
-import com.example.cardmanager.CardManagerApp
 import com.example.cardmanager.R
 import com.example.cardmanager.data.CardCode
-import com.example.cardmanager.data.CardType
 import com.example.cardmanager.data.CardStatus
 import com.example.cardmanager.data.DeliveryRecord
 import com.example.cardmanager.data.DeliveryStatus
-
-/** 类型的显示名（可在「模板 → 类型名称」里自定义）。 */
-fun Context.typeName(type: String): String =
-    (applicationContext as? CardManagerApp)?.prefs?.typeName(type) ?: CardType.label(type)
 
 fun Context.copyToClipboard(label: String, text: String) {
     val manager = getSystemService(ClipboardManager::class.java)
     manager.setPrimaryClip(ClipData.newPlainText(label, text))
 }
+
+/** 类型徽章颜色按 key 轮换，支持任意多个类型。 */
+fun typeAccentRes(type: String): Int =
+    if (Math.abs(type.hashCode()) % 2 == 0) R.color.indigo else R.color.brand
 
 /** 状态胶囊统一在这里上色，避免各页面颜色不一致。 */
 object StatusStyles {
@@ -53,8 +51,7 @@ object StatusStyles {
     fun typeBadge(badge: TextView, type: String) {
         badge.text = type
         badge.backgroundTintList = ContextCompat.getColorStateList(
-            badge.context,
-            if (type == "B") R.color.indigo else R.color.brand
+            badge.context, typeAccentRes(type)
         )
         badge.setTextColor(ContextCompat.getColor(badge.context, R.color.white))
     }

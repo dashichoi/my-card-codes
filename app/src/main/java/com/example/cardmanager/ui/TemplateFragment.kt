@@ -1,11 +1,16 @@
 package com.example.cardmanager.ui
 
+import android.graphics.Typeface
 import android.os.Bundle
 import android.text.Editable
+import android.view.Gravity
 import android.view.View
 import android.widget.EditText
+import android.widget.LinearLayout
 import android.widget.PopupMenu
+import android.widget.TextView
 import androidx.core.content.ContextCompat
+import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.Lifecycle
@@ -15,7 +20,7 @@ import com.example.cardmanager.CardManagerApp
 import com.example.cardmanager.MainActivity
 import com.example.cardmanager.R
 import com.example.cardmanager.data.CardTemplate
-import com.example.cardmanager.data.CardType
+import com.example.cardmanager.data.CardTypeEntity
 import com.example.cardmanager.databinding.FragmentTemplateBinding
 import com.example.cardmanager.util.TemplateRenderer
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -30,21 +35,16 @@ class TemplateFragment : Fragment(R.layout.fragment_template) {
         ViewModelProvider(this)[TemplateViewModel::class.java]
     }
 
-    private var currentType = CardType.A
+    private var currentType = ""
     private var baseline: CardTemplate? = null
+    /** 记录上次渲染的类型列表，避免每次 uiState 发射都打断正在输入的用户。 */
+    private var lastRenderedTypes: List<CardTypeEntity> = emptyList()
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         _binding = FragmentTemplateBinding.bind(view)
 
-        currentType = viewModel.type.value
-        updateSegment(currentType)
-        load(currentType)
-
-        updateTypeNamesRow()
-        binding.segA.setOnClickListener { requestSwitch(CardType.A) }
-        binding.segB.setOnClickListener { requestSwitch(CardType.B) }
         binding.cardTypeNames.setOnClickListener {
-            (activity as? MainActivity)?.showTypeNamesDialog()
+            (activity as? MainActivity)?.showTypeManagerDialog()
         }
         binding.btnSave.setOnClickListener { save() }
         binding.btnReset.setOnClickListener { confirmReset() }
@@ -58,13 +58,11 @@ class TemplateFragment : Fragment(R.layout.fragment_template) {
 
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                viewModel.events.collect { showMessage(it) }
+                launch { viewModel.events.collect { showMessage(it) } }
+                launch { viewModel.uiState.collect(::renderState) }
                 launch {
                     (requireActivity().application as CardManagerApp).prefs.namesChanged.collect {
-                        if (_binding != null) {
-                            updateSegment(currentType)
-                            updateTypeNamesRow()
-                        }
+                        if (_binding != null) updateTypeNamesRow()
                     }
                 }
             }
@@ -89,14 +87,97 @@ class TemplateFragment : Fragment(R.layout.fragment_template) {
     }
 
     fun switchType(type: String) {
-        val normalized = CardType.from(type)
-        if (normalized == currentType) return
+        if (type == currentType) return
         if (_binding == null) {
-            viewModel.selectType(normalized)
-            currentType = normalized
+            viewModel.selectType(type)
+            currentType = type
             return
         }
-        requestSwitch(normalized)
+        requestSwitch(type)
+    }
+
+    private fun renderState(state: TemplateUiState) {
+        // 类型集合没变就只更新选中态，避免输入被打断
+        val typesChanged = state.types.map { it.key to it.name } != lastRenderedTypes.map { it.key to it.name }
+        if (typesChanged) {
+            lastRenderedTypes = state.types
+            buildSegments(state)
+        } else {
+            updateSegmentSelection(state.type)
+        }
+        updateTypeNamesRow()
+
+        if (state.type.isNotEmpty() && state.type != currentType) {
+            currentType = state.type
+            load(state.type)
+        }
+    }
+
+    private fun buildSegments(state: TemplateUiState) {
+        val row = binding.segRow
+        row.removeAllViews()
+        val context = requireContext()
+        val density = resources.displayMetrics.density
+        state.types.forEachIndexed { index, entity ->
+            val selected = entity.key == state.type
+            val seg = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+                val pad = (14 * density).toInt()
+                setPadding(pad, 0, pad, 0)
+                minimumHeight = (38 * density).toInt()
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    (38 * density).toInt()
+                ).apply { if (index > 0) marginStart = (4 * density).toInt() }
+                setBackgroundResource(if (selected) R.drawable.bg_segment_selected else 0)
+                isClickable = true
+                isFocusable = true
+                tag = entity.key
+                setOnClickListener { requestSwitch(entity.key) }
+            }
+            val dot = View(context).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    (7 * density).toInt(), (7 * density).toInt()
+                )
+                setBackgroundResource(R.drawable.bg_dot)
+                backgroundTintList = ContextCompat.getColorStateList(context, typeAccentRes(entity.key))
+            }
+            val text = TextView(context).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { marginStart = (6 * density).toInt() }
+                this.text = entity.name
+                textSize = 13f
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(ContextCompat.getColor(
+                    context, if (selected) R.color.text_primary else R.color.text_secondary))
+            }
+            seg.addView(dot)
+            seg.addView(text)
+            row.addView(seg)
+        }
+    }
+
+    private fun updateSegmentSelection(selectedType: String) {
+        val row = _binding?.segRow ?: return
+        val context = context ?: return
+        for (i in 0 until row.childCount) {
+            val seg = row.getChildAt(i) as? LinearLayout ?: continue
+            val key = seg.tag as? String ?: continue
+            val selected = key == selectedType
+            seg.setBackgroundResource(if (selected) R.drawable.bg_segment_selected else 0)
+            val text = seg.getChildAt(1) as? TextView
+            text?.setTextColor(ContextCompat.getColor(
+                context, if (selected) R.color.text_primary else R.color.text_secondary))
+        }
+    }
+
+    private fun updateTypeNamesRow() {
+        val state = viewModel.uiState.value
+        val names = state.types.joinToString("、") { it.name }
+        binding.typeNamesSub.text = getString(R.string.type_names_sub_dynamic, names)
     }
 
     private fun requestSwitch(type: String) {
@@ -116,11 +197,12 @@ class TemplateFragment : Fragment(R.layout.fragment_template) {
     private fun applyType(type: String) {
         currentType = type
         viewModel.selectType(type)
-        updateSegment(type)
+        updateSegmentSelection(type)
         load(type)
     }
 
     private fun load(type: String) {
+        if (type.isEmpty()) return
         viewLifecycleOwner.lifecycleScope.launch {
             val template = viewModel.load(type) ?: viewModel.defaultTemplate(type)
             if (_binding == null) return@launch
@@ -136,29 +218,6 @@ class TemplateFragment : Fragment(R.layout.fragment_template) {
         binding.inputDisclaimer.setText(template.disclaimer)
     }
 
-    private fun updateSegment(type: String) {
-        val selectedA = type == CardType.A
-        val context = requireContext()
-        binding.segAText.text = context.typeName(CardType.A)
-        binding.segBText.text = context.typeName(CardType.B)
-        binding.segA.setBackgroundResource(if (selectedA) R.drawable.bg_segment_selected else 0)
-        binding.segB.setBackgroundResource(if (selectedA) 0 else R.drawable.bg_segment_selected)
-        binding.segAText.setTextColor(
-            ContextCompat.getColor(context, if (selectedA) R.color.text_primary else R.color.text_secondary)
-        )
-        binding.segBText.setTextColor(
-            ContextCompat.getColor(context, if (selectedA) R.color.text_secondary else R.color.text_primary)
-        )
-    }
-
-    private fun updateTypeNamesRow() {
-        binding.typeNamesSub.text = getString(
-            R.string.type_names_sub,
-            requireContext().typeName(CardType.A),
-            requireContext().typeName(CardType.B)
-        )
-    }
-
     private fun isDirty(): Boolean {
         val base = baseline ?: return false
         return binding.inputName.text.toString().trim() != base.name ||
@@ -168,6 +227,7 @@ class TemplateFragment : Fragment(R.layout.fragment_template) {
     }
 
     private fun save() {
+        if (currentType.isEmpty()) return
         val name = binding.inputName.text.toString().trim()
         val content = binding.inputContent.text.toString()
         val tutorial = binding.inputTutorial.text.toString().trim()
@@ -182,7 +242,7 @@ class TemplateFragment : Fragment(R.layout.fragment_template) {
         viewModel.save(currentType, name, content, tutorial, disclaimer)
         baseline = CardTemplate(
             type = currentType,
-            name = name.ifBlank { "${CardType.label(currentType)} 模板" },
+            name = name,
             content = content,
             tutorialUrl = tutorial,
             disclaimer = disclaimer,
@@ -191,6 +251,7 @@ class TemplateFragment : Fragment(R.layout.fragment_template) {
     }
 
     private fun confirmReset() {
+        if (currentType.isEmpty()) return
         MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.template_reset_title)
             .setMessage(R.string.template_reset_message)

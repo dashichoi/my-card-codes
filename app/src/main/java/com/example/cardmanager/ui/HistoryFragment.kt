@@ -4,7 +4,6 @@ import android.graphics.Color
 import android.os.Bundle
 import android.view.View
 import android.view.inputmethod.InputMethodManager
-import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import androidx.core.widget.doOnTextChanged
 import androidx.fragment.app.Fragment
@@ -16,7 +15,6 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.cardmanager.CardManagerApp
 import com.example.cardmanager.MainActivity
 import com.example.cardmanager.R
-import com.example.cardmanager.data.CardType
 import com.example.cardmanager.data.DeliveryRecord
 import com.example.cardmanager.data.DeliveryStatus
 import com.example.cardmanager.databinding.DialogRecordDetailBinding
@@ -25,6 +23,7 @@ import com.example.cardmanager.ui.adapter.HistoryAdapter
 import com.example.cardmanager.ui.adapter.HistoryRow
 import com.example.cardmanager.util.Formatters
 import com.google.android.material.bottomsheet.BottomSheetDialog
+import com.google.android.material.chip.Chip
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.launch
 
@@ -38,6 +37,9 @@ class HistoryFragment : Fragment(R.layout.fragment_history) {
     }
     private lateinit var adapter: HistoryAdapter
 
+    /** chip id → 类型 key，id 动态生成，"全部" 用 View.NO_ID 代替 null。 */
+    private val chipTypeKeys = mutableMapOf<Int, String?>()
+
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         _binding = FragmentHistoryBinding.bind(view)
 
@@ -50,12 +52,8 @@ class HistoryFragment : Fragment(R.layout.fragment_history) {
         }
 
         binding.chips.setOnCheckedStateChangeListener { _, checkedIds ->
-            val filter = when (checkedIds.firstOrNull()) {
-                R.id.chipA -> CardType.A
-                R.id.chipB -> CardType.B
-                else -> null
-            }
-            viewModel.setTypeFilter(filter)
+            val id = checkedIds.firstOrNull()
+            viewModel.setTypeFilter(if (id == null) null else chipTypeKeys[id])
         }
 
         viewLifecycleOwner.lifecycleScope.launch {
@@ -90,12 +88,43 @@ class HistoryFragment : Fragment(R.layout.fragment_history) {
 
     private fun render(state: HistoryUiState) {
         binding.subtitle.text = getString(R.string.history_subtitle, state.allCount)
-        binding.chipAll.text =
-            "${getString(R.string.history_filter_all)} ${state.allCount}"
-        binding.chipA.text = "${requireContext().typeName(CardType.A)} ${state.countA}"
-        binding.chipB.text = "${requireContext().typeName(CardType.B)} ${state.countB}"
 
-        val rows = buildRows(state.records)
+        // chip 动态生成；数量没变但名字可能变，整体重建最简单可靠
+        val group = binding.chips
+        group.setOnCheckedStateChangeListener(null)
+        group.removeAllViews()
+        chipTypeKeys.clear()
+
+        state.chips.forEach { chipData ->
+            val chip = Chip(requireContext()).apply {
+                id = View.generateViewId()
+                text = if (chipData.key.isEmpty()) {
+                    "${getString(R.string.history_filter_all)} ${chipData.count}"
+                } else {
+                    "${chipData.name} ${chipData.count}"
+                }
+                isCheckable = true
+                isCheckedIconVisible = false
+                chipMinHeight = (34 * resources.displayMetrics.density)
+                setTextColor(resources.getColorStateList(R.color.chip_text_color, null))
+                chipBackgroundColor = resources.getColorStateList(R.color.chip_bg_color, null)
+                chipStrokeColor = resources.getColorStateList(R.color.chip_stroke_color, null)
+                chipStrokeWidth = resources.displayMetrics.density
+                textSize = 12f
+            }
+            chipTypeKeys[chip.id] = chipData.key.ifEmpty { null }
+            group.addView(chip)
+            val shouldCheck = chipData.key.isEmpty() && state.typeFilter == null ||
+                chipData.key.isNotEmpty() && chipData.key == state.typeFilter
+            if (shouldCheck) chip.isChecked = true
+        }
+
+        group.setOnCheckedStateChangeListener { _, checkedIds ->
+            val id = checkedIds.firstOrNull()
+            viewModel.setTypeFilter(if (id == null) null else chipTypeKeys[id])
+        }
+
+        val rows = buildRows(state.records, state.typeNames)
         adapter.submitList(rows)
 
         val empty = rows.isEmpty()
@@ -112,7 +141,7 @@ class HistoryFragment : Fragment(R.layout.fragment_history) {
         }
     }
 
-    private fun buildRows(records: List<DeliveryRecord>): List<HistoryRow> {
+    private fun buildRows(records: List<DeliveryRecord>, typeNames: Map<String, String>): List<HistoryRow> {
         val rows = ArrayList<HistoryRow>(records.size + 4)
         var lastGroup: String? = null
         records.forEach { record ->

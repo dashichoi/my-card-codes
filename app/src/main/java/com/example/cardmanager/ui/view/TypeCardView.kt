@@ -53,16 +53,18 @@ class TypeCardView @JvmOverloads constructor(
         shipped: Int,
         selected: Boolean
     ) {
-        val isA = type == CardType.A
+        // 颜色按 key 轮换，支持任意多个类型
+        val paletteIndex = Math.abs(type.hashCode()) % 2
+        val isFirst = paletteIndex == 0
         binding.badge.text = type
         binding.typeName.text = displayName
         binding.count.text = unused.toString()
         binding.sub.text = "已生成 $generated · 已发货 $shipped"
         binding.tick.visibility = if (selected) VISIBLE else GONE
 
-        val accent = if (isA) brand else indigo
-        val accentContainer = if (isA) brandContainer else indigoContainer
-        val accentText = if (isA) brandTextMuted else indigoText
+        val accent = if (isFirst) brand else indigo
+        val accentContainer = if (isFirst) brandContainer else indigoContainer
+        val accentText = if (isFirst) brandTextMuted else indigoText
 
         if (selected) {
             setCardBackgroundColor(accentContainer)
@@ -74,7 +76,7 @@ class TypeCardView @JvmOverloads constructor(
             binding.sub.setTextColor(accentText)
             binding.badge.backgroundTintList = android.content.res.ColorStateList.valueOf(accent)
             binding.badge.setTextColor(
-                ContextCompat.getColor(context, if (isA) R.color.on_primary else R.color.white)
+                ContextCompat.getColor(context, if (isFirst) R.color.on_primary else R.color.white)
             )
         } else {
             setCardBackgroundColor(cardSurface)

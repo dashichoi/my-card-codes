@@ -33,6 +33,9 @@ interface DeliveryRecordDao {
     @Query("SELECT COUNT(*) FROM delivery_records")
     fun observeCount(): Flow<Int>
 
+    @Query("SELECT COUNT(*) FROM delivery_records WHERE type = :type")
+    suspend fun countByType(type: String): Int
+
     @Query(
         """
         SELECT * FROM delivery_records

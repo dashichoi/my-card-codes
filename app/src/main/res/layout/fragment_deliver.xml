@@ -66,28 +66,18 @@
             android:paddingEnd="20dp"
             android:paddingBottom="12dp">
 
-            <!-- 类型卡 -->
-            <LinearLayout
+            <!-- 类型卡：数量不定，横向滚动，代码动态生成 -->
+            <HorizontalScrollView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal">
+                android:scrollbars="none">
 
-                <com.example.cardmanager.ui.view.TypeCardView
-                    android:id="@+id/typeCardA"
-                    android:layout_width="0dp"
+                <LinearLayout
+                    android:id="@+id/typeCardRow"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1" />
-
-                <Space
-                    android:layout_width="12dp"
-                    android:layout_height="1dp" />
-
-                <com.example.cardmanager.ui.view.TypeCardView
-                    android:id="@+id/typeCardB"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1" />
-            </LinearLayout>
+                    android:orientation="horizontal" />
+            </HorizontalScrollView>
 
             <!-- 区块标题 -->
             <LinearLayout

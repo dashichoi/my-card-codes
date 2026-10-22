@@ -4,15 +4,22 @@ import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
-/** 卡密类型：A / B，两种类型完全独立。 */
+/** 默认卡密类型。实际类型列表存在 card_types 表里，可增删；这里只是出厂值。 */
 object CardType {
     const val A = "A"
     const val B = "B"
-    val ALL = listOf(A, B)
+    val DEFAULTS = listOf(A, B)
 
     fun label(type: String): String = "类型 $type"
+}
 
-    fun from(value: String?): String = if (value == B) B else A
+/** 推导缺失类型时的默认显示名。 */
+object CardTypeDefaults {
+    fun name(key: String): String = when (key) {
+        CardType.A -> "类型 A"
+        CardType.B -> "类型 B"
+        else -> "类型 $key"
+    }
 }
 
 /** 卡密状态：待使用 → 已生成（待发货）→ 已发货。 */

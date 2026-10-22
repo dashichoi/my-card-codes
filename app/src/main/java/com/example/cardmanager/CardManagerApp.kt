@@ -19,9 +19,12 @@ class CardManagerApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        // 首次启动（或恢复备份后缺少模板）时补齐默认模板，不覆盖已修改的内容
+        // 首次启动：建默认类型/模板；老版本存在 SharedPreferences 里的类型名迁移进库
         appScope.launch {
-            runCatching { repository.ensureDefaultTemplates() }
+            runCatching {
+                repository.ensureDefaultTypes { key -> prefs.legacyTypeName(key) }
+                prefs.clearLegacyTypeNames()
+            }
         }
     }
 }

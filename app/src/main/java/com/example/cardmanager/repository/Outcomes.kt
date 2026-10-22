@@ -2,6 +2,7 @@ package com.example.cardmanager.repository
 
 import com.example.cardmanager.data.CardCode
 import com.example.cardmanager.data.CardTemplate
+import com.example.cardmanager.data.CardTypeEntity
 import com.example.cardmanager.data.DeliveryRecord
 import com.example.cardmanager.data.QuickSnippet
 
@@ -23,12 +24,13 @@ sealed interface DeliverOutcome {
 /** 备份文件结构；字段名即 JSON 键，改动需要升 version。 */
 data class BackupData(
     val app: String = "cardmanager",
-    val version: Int = 2,
+    val version: Int = 3,
     val exportedAt: Long,
     val cardCodes: List<CardCode>,
     val templates: List<CardTemplate>,
     val deliveryRecords: List<DeliveryRecord>,
-    val quickSnippets: List<QuickSnippet> = emptyList()
+    val quickSnippets: List<QuickSnippet> = emptyList(),
+    val types: List<CardTypeEntity> = emptyList()
 )
 
 data class RestoreOutcome(

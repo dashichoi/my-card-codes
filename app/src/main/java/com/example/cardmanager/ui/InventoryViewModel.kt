@@ -7,7 +7,7 @@ import com.example.cardmanager.CardManagerApp
 import com.example.cardmanager.R
 import com.example.cardmanager.data.CardCode
 import com.example.cardmanager.data.CardStatus
-import com.example.cardmanager.data.CardType
+import com.example.cardmanager.data.CardTypeEntity
 import com.example.cardmanager.data.TypeStatusCount
 import com.example.cardmanager.repository.CardRepository
 import com.example.cardmanager.repository.ImportOutcome
@@ -25,7 +25,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 data class InventoryUiState(
-    val type: String = CardType.A,
+    val types: List<CardTypeEntity> = emptyList(),
+    val type: String = "",
     val codes: List<CardCode> = emptyList(),
     val counts: List<TypeStatusCount> = emptyList()
 ) {
@@ -34,6 +35,8 @@ data class InventoryUiState(
 
     fun total(type: String): Int =
         count(type, CardStatus.UNUSED) + count(type, CardStatus.GENERATED) + count(type, CardStatus.SHIPPED)
+
+    fun typeName(key: String): String = types.firstOrNull { it.key == key }?.name ?: key
 }
 
 sealed interface InventoryEvent {
@@ -47,31 +50,39 @@ class InventoryViewModel(app: Application) : AndroidViewModel(app) {
     private val repository: CardRepository = (app as CardManagerApp).repository
     private val prefs: AppPrefs = (app as CardManagerApp).prefs
 
-    private val typeFlow = MutableStateFlow(prefs.selectedType)
+    private val requestedType = MutableStateFlow(prefs.selectedType)
 
     private val _events = MutableSharedFlow<InventoryEvent>(extraBufferCapacity = 4)
     val events = _events.asSharedFlow()
 
+    /** 当前生效类型：请求的类型存在就用它，否则回退到列表第一个。 */
+    private val activeType = combine(requestedType, repository.observeTypes()) { requested, types ->
+        val valid = types.firstOrNull { it.key == requested }?.key
+            ?: types.firstOrNull()?.key
+            ?: ""
+        if (valid.isNotEmpty() && valid != requested) prefs.selectedType = valid
+        valid
+    }
+
     val uiState: StateFlow<InventoryUiState> = combine(
-        typeFlow,
-        typeFlow.flatMapLatest { repository.observeCodes(it) },
+        repository.observeTypes(),
+        activeType,
+        activeType.flatMapLatest { repository.observeCodes(it) },
         repository.observeCounts()
-    ) { type, codes, counts ->
-        InventoryUiState(type, codes, counts)
+    ) { types, type, codes, counts ->
+        InventoryUiState(types, type, codes, counts)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), InventoryUiState())
 
     fun selectType(type: String) {
-        val normalized = CardType.from(type)
-        if (typeFlow.value == normalized) return
-        prefs.selectedType = normalized
-        typeFlow.value = normalized
+        prefs.selectedType = type
+        requestedType.value = type
     }
 
     suspend fun allCodes(): Set<String> = repository.allCodes().toHashSet()
 
     fun importText(raw: String) {
-        val type = typeFlow.value
         viewModelScope.launch {
+            val type = activeType.stateIn(viewModelScope).value
             try {
                 val outcome = repository.importCodes(type, raw)
                 _events.emit(InventoryEvent.Imported(outcome))
@@ -102,8 +113,8 @@ class InventoryViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun clearUnused() {
-        val type = typeFlow.value
         viewModelScope.launch {
+            val type = activeType.stateIn(viewModelScope).value
             val removed = repository.deleteUnused(type)
             _events.emit(
                 InventoryEvent.Message(

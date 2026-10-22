@@ -26,4 +26,7 @@ interface CardTemplateDao {
 
     @Query("DELETE FROM card_templates")
     suspend fun clearAll()
+
+    @Query("DELETE FROM card_templates WHERE type = :type")
+    suspend fun deleteByType(type: String): Int
 }
