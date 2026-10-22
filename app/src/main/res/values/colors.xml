@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 品牌与类型 -->
+    <color name="brand">#0F766E</color>
+    <color name="brand_deep">#0B5D57</color>
+    <color name="brand_container">#CCFBF1</color>
+    <color name="on_brand_container">#042F2C</color>
+    <color name="brand_text_muted">#2B6E66</color>
+
+    <color name="indigo">#4F46E5</color>
+    <color name="indigo_container">#E0E7FF</color>
+    <color name="indigo_text">#3B3690</color>
+
+    <color name="on_primary">#FFFFFF</color>
+    <color name="on_secondary">#FFFFFF</color>
+
+    <!-- 表面与文字 -->
+    <color name="surface">#FAFCFB</color>
+    <color name="surface_card">#FFFFFF</color>
+    <color name="surface_container">#EFF4F2</color>
+    <color name="outline">#E1E9E7</color>
+    <color name="text_primary">#0F1B19</color>
+    <color name="text_secondary">#5D6F6B</color>
+    <color name="text_tertiary">#8A9B97</color>
+    <color name="white">#FFFFFF</color>
+    <color name="black">#000000</color>
+
+    <!-- 状态 -->
+    <color name="status_unused_text">#0B5D57</color>
+    <color name="status_unused_bg">#CCFBF1</color>
+    <color name="status_generated_text">#B45309</color>
+    <color name="status_generated_bg">#FEF3C7</color>
+    <color name="status_shipped_text">#556065</color>
+    <color name="status_shipped_bg">#EFF2F1</color>
+
+    <!-- 免责声明 / 待发货卡面 -->
+    <color name="amber_text">#8A4207</color>
+    <color name="amber_bg">#FEF3C7</color>
+    <color name="amber_line">#F3D9A4</color>
+    <color name="amber_card">#FFFDF7</color>
+
+    <color name="scrim">#66081411</color>
+    <color name="ic_launcher_background">#0F766E</color>
+</resources>

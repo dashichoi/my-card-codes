@@ -1,0 +1,564 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>卡密管家 · 界面设计稿</title>
+<style>
+  :root{
+    --primary:#0F766E; --primary-deep:#0B5D57; --pc:#CCFBF1; --pc-ink:#042F2C;
+    --indigo:#4F46E5; --ic:#E0E7FF;
+    --surface:#FAFCFB; --card:#FFFFFF; --surf2:#EFF4F2;
+    --line:#E1E9E7; --ink:#0F1B19; --muted:#5D6F6B;
+    --amber:#B45309; --amber-bg:#FEF3C7;
+    --gray:#556065; --gray-bg:#EFF2F1;
+    --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans CJK SC","Helvetica Neue",sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    font-family:var(--sans);
+    background:
+      radial-gradient(1200px 600px at 10% -10%, #DCEAE6 0%, transparent 60%),
+      radial-gradient(900px 500px at 100% 10%, #E4E9F8 0%, transparent 55%),
+      #EDF2F0;
+    color:#0F1B19;
+    padding:56px 48px 72px;
+    width:1440px;
+  }
+  .board-head{margin:0 0 40px 4px;max-width:900px}
+  .eyebrow{font-size:12px;font-weight:700;letter-spacing:.18em;color:#0B5D57;text-transform:uppercase}
+  .board-head h1{margin:10px 0 10px;font-size:40px;line-height:1.15;font-weight:700;letter-spacing:-.02em}
+  .board-head p{margin:0;font-size:15px;line-height:1.7;color:#4E605C}
+  .meta-line{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+  .meta-line span{font-size:12px;color:#3D5A55;background:rgba(255,255,255,.7);border:1px solid rgba(15,118,110,.18);border-radius:999px;padding:6px 12px}
+  .board{display:grid;grid-template-columns:repeat(3,400px);gap:44px 40px;justify-content:start}
+  figure{margin:0}
+  .caption{display:flex;align-items:baseline;gap:10px;margin:0 0 12px 6px;font-size:13px;font-weight:600;color:#2E4440}
+  .caption .idx{font-family:var(--mono);font-size:11px;color:#6C8580;font-weight:500}
+  .caption .hint{font-weight:400;color:#6C8580;font-size:12px}
+
+  /* phone */
+  .phone{
+    width:400px;height:890px;border-radius:38px;overflow:hidden;position:relative;
+    background:var(--surface);display:flex;flex-direction:column;
+    box-shadow:0 24px 50px rgba(12,30,27,.16),0 2px 0 rgba(255,255,255,.6) inset,0 0 0 1px rgba(12,30,27,.07);
+  }
+  .statusbar{height:30px;padding:9px 26px 0;display:flex;align-items:center;justify-content:space-between;font-size:12.5px;font-weight:600}
+  .statusbar .right{display:flex;align-items:center;gap:6px;font-size:10.5px;font-weight:600;color:#22312E}
+  .ic{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .ic.sm{width:18px;height:18px}
+  .ic.xs{width:14px;height:14px}
+
+  .appbar{display:flex;align-items:flex-start;justify-content:space-between;padding:10px 20px 14px;gap:12px}
+  .appbar h2{margin:0;font-size:24px;font-weight:700;letter-spacing:-.02em}
+  .appbar p{margin:5px 0 0;font-size:12px;color:var(--muted)}
+  .iconbtn{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;border:0;background:transparent;color:var(--muted);margin-top:-4px}
+
+  .content{flex:1;display:flex;flex-direction:column;gap:16px;padding:2px 20px 14px;overflow:hidden}
+  .spacer{flex:1}
+
+  /* 类型卡 */
+  .typerow{display:flex;gap:12px}
+  .typecard{flex:1;background:var(--card);border:1.5px solid var(--line);border-radius:20px;padding:14px;display:flex;flex-direction:column;gap:10px;position:relative}
+  .typecard.active{background:var(--pc);border-color:var(--primary);box-shadow:0 6px 16px rgba(15,118,110,.12)}
+  .typecard.active.indigo{background:var(--ic);border-color:var(--indigo);box-shadow:0 6px 16px rgba(79,70,229,.12)}
+  .typehead{display:flex;align-items:center;gap:8px}
+  .badge{width:22px;height:22px;border-radius:7px;display:grid;place-items:center;font-size:12px;font-weight:700;background:var(--surf2);color:var(--muted)}
+  .typecard.active .badge{background:var(--primary);color:#fff}
+  .typecard.active.indigo .badge{background:var(--indigo);color:#fff}
+  .tname{font-size:12.5px;font-weight:600;color:var(--muted)}
+  .typecard.active .tname{color:#2B6E66}
+  .typecard.active.indigo .tname{color:#3B3690}
+  .tick{margin-left:auto;color:var(--primary);display:flex}
+  .typecard.active.indigo .tick{color:var(--indigo)}
+  .stock{display:flex;align-items:baseline;gap:6px}
+  .stock b{font-size:36px;line-height:1;font-weight:650;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+  .stock span{font-size:11.5px;color:var(--muted)}
+  .typecard.active .stock span{color:#2B6E66}
+  .typecard.active.indigo .stock span{color:#3B3690}
+  .tsub{font-size:11px;color:var(--muted);letter-spacing:.01em}
+  .typecard.active .tsub{color:#3C8079}
+  .typecard.active.indigo .tsub{color:#4C4896}
+
+  .sectionrow{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:600;margin-top:2px}
+  .sectionrow .link{font-size:12px;font-weight:500;color:var(--primary);display:flex;align-items:center;gap:2px}
+
+  /* 文案预览 */
+  .preview{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:16px;display:flex;flex-direction:column;gap:11px;position:relative}
+  .preview .tag{position:absolute;top:-9px;right:14px;font-size:10px;font-weight:600;color:#0B5D57;background:var(--pc);border-radius:999px;padding:3px 9px}
+  .preview .tag.generated{color:#7C3A0B;background:var(--amber-bg)}
+  .preview p{margin:0;font-family:var(--mono);font-size:12.5px;line-height:1.7;color:var(--ink)}
+  .preview .plain{font-family:var(--sans);font-size:12px;color:var(--muted)}
+  .code{background:var(--pc);color:var(--pc-ink);border-radius:6px;padding:1px 6px;font-weight:700;letter-spacing:.02em}
+  .url{color:var(--primary);word-break:break-all}
+  .warn{color:#8A4207;background:var(--amber-bg);border-radius:9px;padding:8px 10px;font-family:var(--sans)!important;font-size:11.5px!important;line-height:1.5}
+  .generated-code{font-family:var(--mono);font-size:19px;font-weight:700;letter-spacing:.03em;color:var(--primary-deep)}
+
+  /* 按钮 */
+  .btn{height:56px;border-radius:18px;border:0;display:flex;align-items:center;justify-content:center;gap:9px;font-size:15px;font-weight:650;font-family:var(--sans);width:100%}
+  .btn.primary{background:var(--primary);color:#fff;box-shadow:0 10px 22px rgba(15,118,110,.26)}
+  .btn.tonal{background:var(--pc);color:var(--pc-ink)}
+  .btn.outline{background:#fff;border:1.5px solid var(--line);color:var(--ink)}
+  .btn.ghost{height:44px;background:none;color:var(--primary);font-size:13px}
+  .recent{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:13px 15px;display:flex;flex-direction:column;gap:9px}
+  .recent .rhead{display:flex;justify-content:space-between;font-size:11px;font-weight:650;color:var(--muted)}
+  .recent .rbody{display:flex;align-items:center;gap:8px}
+  .recent .rcode{font-family:var(--mono);font-size:12.5px;font-weight:650;letter-spacing:.02em}
+  .footnote{margin:-6px 0 0;text-align:center;font-size:11px;color:var(--muted);line-height:1.5}
+
+  /* 底部导航 */
+  .bottomnav{height:80px;border-top:1px solid var(--line);display:flex;gap:4px;padding:7px 12px 13px;background:rgba(255,255,255,.94)}
+  .nav-item{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;border:0;background:none;font-family:var(--sans);font-size:10.5px;color:var(--muted);padding:0}
+  .nav-icon{width:54px;height:30px;border-radius:15px;display:grid;place-items:center}
+  .nav-item.active{color:var(--primary);font-weight:650}
+  .nav-item.active .nav-icon{background:var(--pc)}
+
+  /* 库存页 */
+  .tabs{display:flex;gap:26px;border-bottom:1px solid var(--line);padding:0 2px;margin-top:-2px}
+  .tab{padding:9px 2px 11px;font-size:13.5px;font-weight:600;color:var(--muted);position:relative}
+  .tab.active{color:var(--ink)}
+  .tab.active:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2.5px;border-radius:2px;background:var(--primary)}
+  .tab em{font-style:normal;font-family:var(--mono);font-size:11px;color:var(--muted);margin-left:5px}
+  .stats{display:flex;gap:8px}
+  .stat{flex:1;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+  .stat b{display:block;font-size:19px;font-weight:650;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+  .stat span{font-size:10.5px;color:var(--muted)}
+  .card-list{background:var(--card);border:1px solid var(--line);border-radius:20px;overflow:hidden}
+  .row{display:flex;align-items:center;gap:12px;padding:12px 15px;border-bottom:1px solid var(--line)}
+  .row:last-child{border-bottom:0}
+  .row .main{flex:1;min-width:0}
+  .code-lg{font-family:var(--mono);font-size:13px;font-weight:650;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row .meta{font-size:10.5px;color:var(--muted);margin-top:4px}
+  .pill{font-size:10px;font-weight:650;padding:4px 8px;border-radius:999px;white-space:nowrap}
+  .pill.unused{background:var(--pc);color:#0B5D57}
+  .pill.generated{background:var(--amber-bg);color:var(--amber)}
+  .pill.shipped{background:var(--gray-bg);color:var(--gray)}
+  .fab{position:absolute;right:20px;bottom:96px;height:52px;padding:0 20px;border-radius:16px;border:0;background:var(--primary);color:#fff;display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:650;font-family:var(--sans);box-shadow:0 10px 22px rgba(15,118,110,.3)}
+
+  /* 弹窗 */
+  .scrim{position:absolute;inset:0;background:rgba(8,20,17,.44);z-index:5}
+  .dialog{position:absolute;left:20px;right:20px;top:196px;background:#fff;border-radius:28px;padding:22px;z-index:6;display:flex;flex-direction:column;gap:14px;box-shadow:0 26px 54px rgba(6,18,15,.3)}
+  .dialog h3{margin:0;font-size:19px;font-weight:700;letter-spacing:-.01em}
+  .dialog .sub{margin:-6px 0 0;font-size:11.5px;line-height:1.65;color:var(--muted)}
+  .paste{background:var(--surf2);border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-family:var(--mono);font-size:12px;line-height:1.9;color:var(--ink);height:150px;overflow:hidden;white-space:pre}
+  .paste .dup{color:#9AA9A5;text-decoration:line-through}
+  .counter{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted);margin-top:-4px}
+  .counter b{color:var(--primary);font-weight:700}
+  .dialog-actions{display:flex;justify-content:flex-end;gap:6px;margin:2px -6px -6px 0}
+  .btn-sm{height:44px;padding:0 18px;border-radius:14px;font-size:13.5px;font-weight:650;border:0;font-family:var(--sans)}
+  .btn-text{background:none;color:var(--primary)}
+
+  /* 历史 */
+  .search{display:flex;align-items:center;gap:10px;background:var(--surf2);border:1px solid transparent;border-radius:14px;height:44px;padding:0 14px;color:var(--muted);font-size:12.5px}
+  .chips{display:flex;gap:8px}
+  .chip{height:32px;padding:0 13px;border-radius:10px;border:1px solid var(--line);background:#fff;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px}
+  .chip.active{background:var(--pc);border-color:var(--primary);color:#0B5D57;font-weight:650}
+  .chip .dot{width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.55}
+  .hrow{display:flex;flex-direction:column;gap:6px;padding:13px 15px}
+  .hrow .top{display:flex;align-items:center;gap:8px}
+  .hrow .when{margin-left:auto;font-size:10px;color:var(--muted);white-space:nowrap}
+  .badge.sm{width:18px;height:18px;border-radius:6px;font-size:10px;background:var(--primary);color:#fff}
+  .badge.sm.b{background:var(--indigo)}
+  .hrow .code-line{font-family:var(--mono);font-size:12.5px;font-weight:650}
+  .hrow .snippet{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .divider{height:1px;background:var(--line)}
+  .date-head{font-size:11px;font-weight:650;color:var(--muted);padding:2px 2px 0;letter-spacing:.02em}
+
+  /* 模板 */
+  .segment{display:flex;background:var(--surf2);border-radius:14px;padding:4px}
+  .segment button{flex:1;height:38px;border:0;border-radius:11px;background:none;font-size:13px;font-weight:600;color:var(--muted);font-family:var(--sans);display:flex;align-items:center;justify-content:center;gap:6px}
+  .segment button.active{background:#fff;color:var(--ink);box-shadow:0 1px 4px rgba(15,27,25,.14)}
+  .seg-dot{width:7px;height:7px;border-radius:50%;background:var(--primary)}
+  .seg-dot.b{background:var(--indigo)}
+  .field{display:flex;flex-direction:column;gap:6px}
+  .field .label{display:flex;justify-content:space-between;align-items:baseline;font-size:11.5px;font-weight:650;color:var(--muted)}
+  .field .label em{font-style:normal;font-weight:400;font-size:10.5px;color:#8A9B97}
+  .input{background:#fff;border:1px solid var(--line);border-radius:13px;padding:11px 13px;font-size:12.5px;line-height:1.65;color:var(--ink)}
+  .input.code-input{font-family:var(--mono);font-size:12px;min-height:126px;white-space:pre-wrap}
+  .input.url-input{font-family:var(--mono);font-size:11.5px;color:var(--primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tokenbar{display:flex;flex-wrap:wrap;gap:6px;margin-top:-2px}
+  .token{font-family:var(--mono);font-size:10.5px;background:var(--surf2);border:1px solid var(--line);border-radius:6px;padding:3px 7px;color:#0B5D57}
+  .note{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--muted)}
+  .more-row{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:13px 14px;font-size:12.5px;font-weight:600}
+  .more-row .sub{font-weight:400;color:var(--muted);font-size:10.5px;margin-top:3px}
+  .savebar{padding:11px 20px 12px;border-top:1px solid var(--line);background:rgba(255,255,255,.95);display:flex;gap:10px}
+  .savebar .btn{height:50px;border-radius:16px;font-size:14px}
+  .savebar .btn.outline{flex:0 0 116px}
+  .savebar .btn.primary{flex:1}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7z"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M21 8 12 3 3 8v8l9 5 9-5V8z"/><path d="M3 8l9 5 9-5"/><path d="M12 13v8"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 21v-6M4 11V3M12 21v-9M12 8V3M20 21v-4M20 13V3"/><path d="M1 15h6M9 8h6M17 17h6"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 18v-6M9 15l3-3 3 3"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="19" r="1.4"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12.5 5 5L20 6.5"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 20h16"/></symbol>
+</svg>
+
+<header class="board-head">
+  <div class="eyebrow">Card Manager · UI Spec v1</div>
+  <h1>卡密管家 · 界面设计稿</h1>
+  <p>为小米 14 单手操作设计的本地卡密工具。四个一级页面常驻底部导航，「发货」是默认页：选类型 → 生成并复制，两步完成。<br>视觉基调是克制的工具感：墨绿主色 + 中性灰绿底，卡密用等宽字体，状态用低饱和色块区分。</p>
+  <div class="meta-line">
+    <span>画布 400 × 890 dp</span>
+    <span>小米 14 · 1200 × 2670 @ 480dpi</span>
+    <span>Material 3 · 浅色主题</span>
+    <span>最小触控 48dp</span>
+  </div>
+</header>
+
+<main class="board">
+
+  <!-- 01 发货 · 待生成 -->
+  <figure>
+    <div class="caption"><span class="idx">01</span>发货 · 待生成<span class="hint">默认启动页</span></div>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><div class="right"><span>5G</span>
+        <svg width="17" height="11" viewBox="0 0 17 11" fill="currentColor"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="4.5" y="5" width="3" height="6" rx="1"/><rect x="9" y="2.5" width="3" height="8.5" rx="1"/><rect x="13.5" y="0" width="3" height="11" rx="1"/></svg>
+        <svg width="24" height="12" viewBox="0 0 24 12"><rect x="0.5" y="0.5" width="20" height="11" rx="3.5" fill="none" stroke="currentColor" opacity=".45"/><rect x="2" y="2" width="15" height="8" rx="2" fill="currentColor"/><rect x="22" y="4" width="1.6" height="4" rx=".8" fill="currentColor" opacity=".45"/></svg>
+      </div></div>
+
+      <div class="appbar">
+        <div><h2>卡密管家</h2><p>选类型，生成文案并复制</p></div>
+        <button class="iconbtn"><svg class="ic"><use href="#i-more"/></svg></button>
+      </div>
+
+      <div class="content">
+        <div class="typerow">
+          <div class="typecard active">
+            <div class="typehead"><span class="badge">A</span><span class="tname">类型 A</span><span class="tick"><svg class="ic sm"><use href="#i-check"/></svg></span></div>
+            <div class="stock"><b>128</b><span>张可用</span></div>
+            <div class="tsub">已生成 2 · 已发货 30</div>
+          </div>
+          <div class="typecard">
+            <div class="typehead"><span class="badge">B</span><span class="tname">类型 B</span></div>
+            <div class="stock"><b>64</b><span>张可用</span></div>
+            <div class="tsub">已生成 0 · 已发货 12</div>
+          </div>
+        </div>
+
+        <div class="sectionrow"><span>本次文案 · 类型 A</span><span class="link">编辑模板<svg class="ic xs"><use href="#i-chev"/></svg></span></div>
+
+        <div class="preview">
+          <span class="tag">示例卡密</span>
+          <p>卡密：<span class="code">ABCD-1234-EFGH</span></p>
+          <p>使用方法：<span class="url">https://blog.fluxhub.ccwu.cc/posts/post-2/</span></p>
+          <div class="warn">⚠️ 卡密一经发出，充值后无法退换，请尽快使用</div>
+        </div>
+
+        <div class="recent">
+          <div class="rhead"><span>最近发货</span><span>今天 9:43</span></div>
+          <div class="rbody"><span class="badge sm">A</span><span class="rcode">ABCD-3333-CCCC</span><span class="pill generated" style="margin-left:auto">待发货</span></div>
+        </div>
+
+        <div class="spacer"></div>
+        <button class="btn primary"><svg class="ic"><use href="#i-copy"/></svg>生成文案并复制</button>
+        <p class="footnote">生成后自动扣减 1 张库存，并写入发货记录</p>
+      </div>
+
+      <nav class="bottomnav">
+        <button class="nav-item active"><span class="nav-icon"><svg class="ic"><use href="#i-send"/></svg></span>发货</button>
+        <button class="nav-item"><span class="nav-icon"><svg class="ic"><use href="#i-box"/></svg></span>库存</button>
+        <button class="nav-item"><span class="nav-icon"><svg class="ic"><use href="#i-clock"/></svg></span>历史</button>
+        <button class="nav-item"><span class="nav-icon"><svg class="ic"><use href="#i-sliders"/></svg></span>模板</button>
+      </nav>
+    </div>
+  </figure>
+
+  <!-- 02 发货 · 已生成 -->
+  <figure>
+    <div class="caption"><span class="idx">02</span>发货 · 已生成<span class="hint">待发货状态</span></div>
+    <div class="phone">
+      <div class="statusbar"><span>9:43</span><div class="right"><span>5G</span>
+        <svg width="17" height="11" viewBox="0 0 17 11" fill="currentColor"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="4.5" y="5" width="3" height="6" rx="1"/><rect x="9" y="2.5" width="3" height="8.5" rx="1"/><rect x="13.5" y="0" width="3" height="11" rx="1"/></svg>
+        <svg width="24" height="12" viewBox="0 0 24 12"><rect x="0.5" y="0.5" width="20" height="11" rx="3.5" fill="none" stroke="currentColor" opacity=".45"/><rect x="2" y="2" width="15" height="8" rx="2" fill="currentColor"/><rect x="22" y="4" width="1.6" height="4" rx=".8" fill="currentColor" opacity=".45"/></svg>
+      </div></div>
+
+      <div class="appbar">
+        <div><h2>卡密管家</h2><p>已生成，等待发货</p></div>
+        <button class="iconbtn"><svg class="ic"><use href="#i-more"/></svg></button>
+      </div>
+
+      <div class="content">
+        <div class="typerow">
+          <div class="typecard active">
+            <div class="typehead"><span class="badge">A</span><span class="tname">类型 A</span><span class="tick"><svg class="ic sm"><use href="#i-check"/></svg></span></div>
+            <div class="stock"><b>127</b><span>张可用</span></div>
+            <div class="tsub">已生成 3 · 已发货 30</div>
+          </div>
+          <div class="typecard">
+            <div class="typehead"><span class="badge">B</span><span class="tname">类型 B</span></div>
+            <div class="stock"><b>64</b><span>张可用</span></div>
+            <div class="tsub">已生成 0 · 已发货 12</div>
+          </div>
+        </div>
+
+        <div class="sectionrow"><span>本次文案 · 类型 A</span><span class="pill generated" style="font-size:10px">待发货</span></div>
+
+        <div class="preview" style="border-color:#F3D9A4;background:#FFFDF7">
+          <span class="tag generated">已扣减库存</span>
+          <p class="plain" style="display:flex;justify-content:space-between"><span>卡密已写入</span><span>9:43 生成</span></p>
+          <div class="generated-code">ABCD-1234-EFGH</div>
+          <p>使用方法：<span class="url">https://blog.fluxhub.ccwu.cc/posts/post-2/</span></p>
+          <div class="warn">⚠️ 卡密一经发出，充值后无法退换，请尽快使用</div>
+          <div style="display:flex;align-items:center;gap:6px;font-size:10.5px;color:var(--muted)"><svg class="ic xs"><use href="#i-check"/></svg>库存 128 → 127 · 已复制到剪贴板</div>
+        </div>
+
+        <div class="spacer"></div>
+        <button class="btn primary"><svg class="ic"><use href="#i-copy"/></svg>再次复制文案</button>
+        <button class="btn outline"><svg class="ic"><use href="#i-check"/></svg>标记为已发货</button>
+        <p class="footnote">标记已发货不会再次扣减库存</p>
+      </div>
+
+      <nav class="bottomnav">
+        <button class="nav-item active"><span class="nav-icon"><svg class="ic"><use href="#i-send"/></svg></span>发货</button>
+        <button class="nav-item"><span class="nav-icon"><svg class="ic"><use href="#i-box"/></svg></span>库存</button>
+        <button class="nav-item"><span class="nav-icon"><svg class="ic"><use href="#i-clock"/></svg></span>历史</button>
+        <button class="nav-item"><span class="nav-icon"><svg class="ic"><use href="#i-sliders"/></svg></span>模板</button>
+      </nav>
+    </div>
+  </figure>
+
+  <!-- 03 库存 -->
+  <figure>
+    <div class="caption"><span class="idx">03</span>库存 · 列表<span class="hint">A / B 分栏</span></div>
+    <div class="phone">
+      <div class="statusbar"><span>9:45</span><div class="right"><span>5G</span>
+        <svg width="17" height="11" viewBox="0 0 17 11" fill="currentColor"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="4.5" y="5" width="3" height="6" rx="1"/><rect x="9" y="2.5" width="3" height="8.5" rx="1"/><rect x="13.5" y="0" width="3" height="11" rx="1"/></svg>
+        <svg width="24" height="12" viewBox="0 0 24 12"><rect x="0.5" y="0.5" width="20" height="11" rx="3.5" fill="none" stroke="currentColor" opacity=".45"/><rect x="2" y="2" width="15" height="8" rx="2" fill="currentColor"/><rect x="22" y="4" width="1.6" height="4" rx=".8" fill="currentColor" opacity=".45"/></svg>
+      </div></div>
+
+      <div class="appbar">
+        <div><h2>库存</h2><p>共 210 张 · 去重后入库</p></div>
+        <div style="display:flex;gap:2px;margin-top:-4px">
+          <button class="iconbtn"><svg class="ic"><use href="#i-file"/></svg></button>
+          <button class="iconbtn"><svg class="ic"><use href="#i-more"/></svg></button>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="tabs">
+          <div class="tab active">类型 A<em>160</em></div>
+          <div class="tab">类型 B<em>50</em></div>
+        </div>
+        <div class="stats">
+          <div class="stat"><b>128</b><span>待使用</span></div>
+          <div class="stat"><b style="color:var(--amber)">2</b><span>已生成</span></div>
+          <div class="stat"><b style="color:var(--gray)">30</b><span>已发货</span></div>
+        </div>
+
+        <div class="card-list">
+          <div class="row"><div class="main"><div class="code-lg">ABCD-1111-AAAA</div><div class="meta">今天 09:12 导入</div></div><span class="pill unused">待使用</span></div>
+          <div class="row"><div class="main"><div class="code-lg">ABCD-2222-BBBB</div><div class="meta">今天 09:12 导入</div></div><span class="pill unused">待使用</span></div>
+          <div class="row"><div class="main"><div class="code-lg">ABCD-3333-CCCC</div><div class="meta">昨天 21:40 生成</div></div><span class="pill generated">已生成</span></div>
+          <div class="row"><div class="main"><div class="code-lg">ABCD-4444-DDDD</div><div class="meta">昨天 20:18 发货</div></div><span class="pill shipped">已发货</span></div>
+          <div class="row"><div class="main"><div class="code-lg">ABCD-5555-EEEE</div><div class="meta">昨天 20:10 导入</div></div><span class="pill unused">待使用</span></div>
+          <div class="row"><div class="main"><div class="code-lg">ABCD-6666-FFFF</div><div class="meta">10 月 19 日 导入</div></div><span class="pill unused">待使用</span></div>
+        </div>
+
+
+      </div>
+
+      <button class="fab"><svg class="ic"><use href="#i-plus"/></svg>粘贴导入</button>
+
+      <nav class="bottomnav">
+        <button class="nav-item"><span class="nav-icon"><svg class="ic"><use href="#i-send"/></svg></span>发货</button>
+        <button class="nav-item active"><span class="nav-icon"><svg class="ic"><use href="#i-box"/></svg></span>库存</button>
+        <button class="nav-item"><span class="nav-icon"><svg class="ic"><use href="#i-clock"/></svg></span>历史</button>
+        <button class="nav-item"><span class="nav-icon"><svg class="ic"><use href="#i-sliders"/></svg></span>模板</button>
+      </nav>
+    </div>
+  </figure>
+
+  <!-- 04 粘贴导入 -->
+  <figure>
+    <div class="caption"><span class="idx">04</span>库存 · 粘贴导入<span class="hint">实时去重计数</span></div>
+    <div class="phone">
+      <div class="statusbar"><span>9:46</span><div class="right"><span>5G</span>
+        <svg width="17" height="11" viewBox="0 0 17 11" fill="currentColor"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="4.5" y="5" width="3" height="6" rx="1"/><rect x="9" y="2.5" width="3" height="8.5" rx="1"/><rect x="13.5" y="0" width="3" height="11" rx="1"/></svg>
+        <svg width="24" height="12" viewBox="0 0 24 12"><rect x="0.5" y="0.5" width="20" height="11" rx="3.5" fill="none" stroke="currentColor" opacity=".45"/><rect x="2" y="2" width="15" height="8" rx="2" fill="currentColor"/><rect x="22" y="4" width="1.6" height="4" rx=".8" fill="currentColor" opacity=".45"/></svg>
+      </div></div>
+
+      <div class="appbar">
+        <div><h2>库存</h2><p>共 210 张 · 去重后入库</p></div>
+        <div style="display:flex;gap:2px;margin-top:-4px">
+          <button class="iconbtn"><svg class="ic"><use href="#i-file"/></svg></button>
+          <button class="iconbtn"><svg class="ic"><use href="#i-more"/></svg></button>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="tabs">
+          <div class="tab active">类型 A<em>160</em></div>
+          <div class="tab">类型 B<em>50</em></div>
+        </div>
+        <div class="stats">
+          <div class="stat"><b>128</b><span>待使用</span></div>
+          <div class="stat"><b style="color:var(--amber)">2</b><span>已生成</span></div>
+          <div class="stat"><b style="color:var(--gray)">30</b><span>已发货</span></div>
+        </div>
+        <div class="card-list">
+          <div class="row"><div class="main"><div class="code-lg">ABCD-1111-AAAA</div><div class="meta">今天 09:12 导入</div></div><span class="pill unused">待使用</span></div>
+          <div class="row"><div class="main"><div class="code-lg">ABCD-2222-BBBB</div><div class="meta">今天 09:12 导入</div></div><span class="pill unused">待使用</span></div>
+        </div>
+      </div>
+
+      <div class="scrim"></div>
+      <div class="dialog">
+        <div>
+          <h3>粘贴导入 · 类型 A</h3>
+          <p class="sub" style="margin-top:6px">每行一张卡密，空格和空行会自动忽略。</p>
+        </div>
+        <div class="paste">ABCD-1111-AAAA
+ABCD-7777-GGGG
+<span class="dup">ABCD-2222-BBBB</span>
+ABCD-8888-HHHH</div>
+        <div class="counter">识别 <b>4</b> 行 · 新增 <b>3</b> 张 · 重复 <b>1</b> 行</div>
+        <div class="dialog-actions">
+          <button class="btn-sm btn-text">取消</button>
+          <button class="btn-sm" style="background:var(--primary);color:#fff">导入 3 张</button>
+        </div>
+      </div>
+    </div>
+  </figure>
+
+  <!-- 05 历史 -->
+  <figure>
+    <div class="caption"><span class="idx">05</span>历史记录<span class="hint">文案快照可再复制</span></div>
+    <div class="phone">
+      <div class="statusbar"><span>9:48</span><div class="right"><span>5G</span>
+        <svg width="17" height="11" viewBox="0 0 17 11" fill="currentColor"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="4.5" y="5" width="3" height="6" rx="1"/><rect x="9" y="2.5" width="3" height="8.5" rx="1"/><rect x="13.5" y="0" width="3" height="11" rx="1"/></svg>
+        <svg width="24" height="12" viewBox="0 0 24 12"><rect x="0.5" y="0.5" width="20" height="11" rx="3.5" fill="none" stroke="currentColor" opacity=".45"/><rect x="2" y="2" width="15" height="8" rx="2" fill="currentColor"/><rect x="22" y="4" width="1.6" height="4" rx=".8" fill="currentColor" opacity=".45"/></svg>
+      </div></div>
+
+      <div class="appbar">
+        <div><h2>发货记录</h2><p>共 42 条 · 全部保存在本机</p></div>
+      </div>
+
+      <div class="content">
+        <div class="search"><svg class="ic sm"><use href="#i-search"/></svg>搜索卡密或文案</div>
+        <div class="chips">
+          <div class="chip active">全部 42</div>
+          <div class="chip"><span class="dot"></span>类型 A 30</div>
+          <div class="chip"><span class="dot" style="background:var(--indigo)"></span>类型 B 12</div>
+        </div>
+
+        <div class="date-head">今天</div>
+        <div class="card-list">
+          <div class="hrow">
+            <div class="top"><span class="badge sm">A</span><span class="code-line">ABCD-3333-CCCC</span><span class="when">9:43</span></div>
+            <div style="display:flex;align-items:center;gap:8px"><span class="snippet">卡密：ABCD-3333-CCCC · 使用方法：https://blog…</span><span class="pill generated">待发货</span></div>
+          </div>
+          <div class="divider"></div>
+          <div class="hrow">
+            <div class="top"><span class="badge sm">A</span><span class="code-line">ABCD-9001-ZZZZ</span><span class="when">8:20</span></div>
+            <div style="display:flex;align-items:center;gap:8px"><span class="snippet">卡密：ABCD-9001-ZZZZ · 使用方法：https://blog…</span><span class="pill shipped">已发货</span></div>
+          </div>
+        </div>
+
+        <div class="date-head">昨天</div>
+        <div class="card-list">
+          <div class="hrow">
+            <div class="top"><span class="badge sm b">B</span><span class="code-line">WXYZ-8888-QQQQ</span><span class="when">21:40</span></div>
+            <div style="display:flex;align-items:center;gap:8px"><span class="snippet">卡密：WXYZ-8888-QQQQ · 激活地址：https://…</span><span class="pill shipped">已发货</span></div>
+          </div>
+          <div class="divider"></div>
+          <div class="hrow">
+            <div class="top"><span class="badge sm">A</span><span class="code-line">ABCD-4444-DDDD</span><span class="when">20:18</span></div>
+            <div style="display:flex;align-items:center;gap:8px"><span class="snippet">卡密：ABCD-4444-DDDD · 使用方法：https://blog…</span><span class="pill shipped">已发货</span></div>
+          </div>
+        </div>
+
+        <p class="footnote" style="text-align:left;margin:2px 2px 0">点按记录可查看完整文案并再次复制。</p>
+      </div>
+
+      <nav class="bottomnav">
+        <button class="nav-item"><span class="nav-icon"><svg class="ic"><use href="#i-send"/></svg></span>发货</button>
+        <button class="nav-item"><span class="nav-icon"><svg class="ic"><use href="#i-box"/></svg></span>库存</button>
+        <button class="nav-item active"><span class="nav-icon"><svg class="ic"><use href="#i-clock"/></svg></span>历史</button>
+        <button class="nav-item"><span class="nav-icon"><svg class="ic"><use href="#i-sliders"/></svg></span>模板</button>
+      </nav>
+    </div>
+  </figure>
+
+  <!-- 06 模板 -->
+  <figure>
+    <div class="caption"><span class="idx">06</span>模板设置<span class="hint">A / B 完全独立</span></div>
+    <div class="phone">
+      <div class="statusbar"><span>9:52</span><div class="right"><span>5G</span>
+        <svg width="17" height="11" viewBox="0 0 17 11" fill="currentColor"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="4.5" y="5" width="3" height="6" rx="1"/><rect x="9" y="2.5" width="3" height="8.5" rx="1"/><rect x="13.5" y="0" width="3" height="11" rx="1"/></svg>
+        <svg width="24" height="12" viewBox="0 0 24 12"><rect x="0.5" y="0.5" width="20" height="11" rx="3.5" fill="none" stroke="currentColor" opacity=".45"/><rect x="2" y="2" width="15" height="8" rx="2" fill="currentColor"/><rect x="22" y="4" width="1.6" height="4" rx=".8" fill="currentColor" opacity=".45"/></svg>
+      </div></div>
+
+      <div class="appbar">
+        <div><h2>模板</h2><p>分别编辑两种类型的发货文案</p></div>
+        <button class="iconbtn"><svg class="ic"><use href="#i-more"/></svg></button>
+      </div>
+
+      <div class="content" style="gap:13px">
+        <div class="segment">
+          <button class="active"><span class="seg-dot"></span>类型 A</button>
+          <button><span class="seg-dot b"></span>类型 B</button>
+        </div>
+
+        <div class="field">
+          <div class="label"><span>模板名称</span></div>
+          <div class="input">类型 A 默认模板</div>
+        </div>
+
+        <div class="field">
+          <div class="label"><span>文案内容</span><em>支持变量替换</em></div>
+          <div class="input code-input">卡密：{card_code}
+
+使用方法：{tutorial_link}
+
+{disclaimer}</div>
+          <div class="tokenbar"><span class="token">{card_code}</span><span class="token">{tutorial_link}</span><span class="token">{disclaimer}</span><span class="token">{date}</span></div>
+        </div>
+
+        <div class="field">
+          <div class="label"><span>教程链接</span></div>
+          <div class="input url-input">https://blog.fluxhub.ccwu.cc/posts/post-2/</div>
+        </div>
+
+        <div class="field">
+          <div class="label"><span>免责声明</span></div>
+          <div class="input" style="font-size:11.5px;color:#8A4207;background:#FFFDF7;border-color:#F3D9A4">⚠️ 卡密一经发出，充值后无法退换，请尽快使用</div>
+        </div>
+
+        <div class="note"><svg class="ic xs"><use href="#i-check"/></svg>保存后立即生效，历史记录不受影响</div>
+
+        <div class="more-row">
+          <svg class="ic" style="color:var(--muted)"><use href="#i-download"/></svg>
+          <div style="flex:1"><div>数据与备份</div><div class="sub">导出 JSON / 从备份恢复 · 换机不丢卡</div></div>
+          <svg class="ic sm" style="color:#A9B8B4"><use href="#i-chev"/></svg>
+        </div>
+      </div>
+
+      <div class="savebar">
+        <button class="btn outline">恢复默认</button>
+        <button class="btn primary">保存模板</button>
+      </div>
+
+      <nav class="bottomnav">
+        <button class="nav-item"><span class="nav-icon"><svg class="ic"><use href="#i-send"/></svg></span>发货</button>
+        <button class="nav-item"><span class="nav-icon"><svg class="ic"><use href="#i-box"/></svg></span>库存</button>
+        <button class="nav-item"><span class="nav-icon"><svg class="ic"><use href="#i-clock"/></svg></span>历史</button>
+        <button class="nav-item active"><span class="nav-icon"><svg class="ic"><use href="#i-sliders"/></svg></span>模板</button>
+      </nav>
+    </div>
+  </figure>
+
+</main>
+</body>
+</html>

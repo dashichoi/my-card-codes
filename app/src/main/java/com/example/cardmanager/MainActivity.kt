@@ -1,0 +1,323 @@
+package com.example.cardmanager
+
+import android.net.Uri
+import android.os.Bundle
+import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
+import com.example.cardmanager.data.CardType
+import com.example.cardmanager.databinding.ActivityMainBinding
+import com.example.cardmanager.databinding.DialogTypeNamesBinding
+import com.example.cardmanager.repository.BackupData
+import com.example.cardmanager.ui.DeliverFragment
+import com.example.cardmanager.ui.HistoryFragment
+import com.example.cardmanager.ui.InventoryFragment
+import com.example.cardmanager.ui.QuickCopyFragment
+import com.example.cardmanager.ui.TemplateFragment
+import com.example.cardmanager.util.BackupJson
+import com.example.cardmanager.util.Formatters
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.snackbar.Snackbar
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var binding: ActivityMainBinding
+
+    private val app: CardManagerApp get() = application as CardManagerApp
+    private val prefs get() = app.prefs
+    private val repository get() = app.repository
+
+    private val fragments = mutableMapOf<Int, Fragment>()
+    private var currentTab = R.id.nav_deliver
+
+    private val exportLauncher =
+        registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+            if (uri != null) exportBackup(uri)
+        }
+
+    private val importLauncher =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) readBackup(uri)
+        }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        binding = ActivityMainBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        ViewCompat.setOnApplyWindowInsetsListener(binding.mainContent) { view, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            insets
+        }
+        WindowInsetsControllerCompat(window, binding.root).apply {
+            isAppearanceLightStatusBars = resources.getBoolean(R.bool.light_system_bars)
+            isAppearanceLightNavigationBars = resources.getBoolean(R.bool.light_system_bars)
+        }
+
+        binding.bottomNav.setOnItemSelectedListener { item ->
+            showTab(item.itemId)
+            true
+        }
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (currentTab != R.id.nav_deliver) {
+                    selectTab(R.id.nav_deliver)
+                } else {
+                    isEnabled = false
+                    onBackPressedDispatcher.onBackPressed()
+                }
+            }
+        })
+
+        if (savedInstanceState == null) {
+            // 底部导航默认选中第一项，这里只需要挂载一次 Fragment
+            showTab(R.id.nav_deliver)
+        } else {
+            currentTab = savedInstanceState.getInt(KEY_TAB, R.id.nav_deliver)
+            restoreFragmentMap()
+            if (binding.bottomNav.selectedItemId == currentTab) {
+                showTab(currentTab)
+            } else {
+                binding.bottomNav.selectedItemId = currentTab
+            }
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putInt(KEY_TAB, currentTab)
+        super.onSaveInstanceState(outState)
+    }
+
+    private fun restoreFragmentMap() {
+        TAB_IDS.forEach { id ->
+            supportFragmentManager.findFragmentByTag(tagFor(id))?.let { fragments[id] = it }
+        }
+    }
+
+    private fun showTab(id: Int) {
+        currentTab = id
+        val target = fragments.getOrPut(id) { createFragment(id) }
+        val transaction = supportFragmentManager.beginTransaction()
+        fragments.forEach { (fragmentId, fragment) ->
+            if (fragmentId != id && fragment.isAdded && !fragment.isHidden) {
+                transaction.hide(fragment)
+            }
+        }
+        when {
+            !target.isAdded -> transaction.add(R.id.container, target, tagFor(id))
+            target.isHidden -> transaction.show(target)
+        }
+        transaction.commit()
+    }
+
+    private fun createFragment(id: Int): Fragment = when (id) {
+        R.id.nav_inventory -> InventoryFragment()
+        R.id.nav_quick -> QuickCopyFragment()
+        R.id.nav_history -> HistoryFragment()
+        R.id.nav_template -> TemplateFragment()
+        else -> DeliverFragment()
+    }
+
+    private fun tagFor(id: Int): String = when (id) {
+        R.id.nav_inventory -> TAG_INVENTORY
+        R.id.nav_quick -> TAG_QUICK
+        R.id.nav_history -> TAG_HISTORY
+        R.id.nav_template -> TAG_TEMPLATE
+        else -> TAG_DELIVER
+    }
+
+    // ---------- 跨页跳转 ----------
+
+    fun openInventory(type: String) {
+        prefs.selectedType = CardType.from(type)
+        (fragments[R.id.nav_inventory] as? InventoryFragment)?.selectType(type)
+        selectTab(R.id.nav_inventory)
+    }
+
+    fun openTemplate(type: String) {
+        prefs.selectedType = CardType.from(type)
+        selectTab(R.id.nav_template)
+        (fragments[R.id.nav_template] as? TemplateFragment)?.switchType(type)
+    }
+
+    private fun selectTab(id: Int) {
+        if (binding.bottomNav.selectedItemId == id) {
+            showTab(id)
+        } else {
+            binding.bottomNav.selectedItemId = id
+        }
+    }
+
+    // ---------- 反馈 ----------
+
+    fun showMessage(message: String) {
+        Snackbar.make(binding.root, message, Snackbar.LENGTH_SHORT)
+            .setAnchorView(binding.bottomNav)
+            .show()
+    }
+
+    // ---------- 备份 ----------
+
+    fun showBackupDialog() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.backup_title)
+            .setItems(
+                arrayOf(getString(R.string.backup_export), getString(R.string.backup_restore))
+            ) { _, which ->
+                if (which == 0) {
+                    exportLauncher.launch("cardmanager-backup-${Formatters.fileStamp()}.json")
+                } else {
+                    importLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+                }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun exportBackup(uri: Uri) {
+        lifecycleScope.launch {
+            try {
+                val data = withContext(Dispatchers.IO) { repository.exportBackup() }
+                val json = withContext(Dispatchers.Default) { BackupJson.encode(data) }
+                withContext(Dispatchers.IO) {
+                    val stream = contentResolver.openOutputStream(uri)
+                        ?: throw IllegalStateException("无法写入文件")
+                    stream.use { it.write(json.toByteArray(Charsets.UTF_8)) }
+                }
+                showMessage(getString(R.string.backup_exported))
+            } catch (e: Exception) {
+                showMessage(getString(R.string.backup_export_failed, e.message ?: "未知错误"))
+            }
+        }
+    }
+
+    private fun readBackup(uri: Uri) {
+        lifecycleScope.launch {
+            val data = try {
+                val text = withContext(Dispatchers.IO) {
+                    val stream = contentResolver.openInputStream(uri)
+                        ?: throw IllegalStateException("无法读取文件")
+                    stream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                }
+                withContext(Dispatchers.Default) { BackupJson.decode(text) }
+            } catch (e: Exception) {
+                showMessage(getString(R.string.backup_file_invalid, e.message ?: "未知错误"))
+                return@launch
+            }
+
+            if (data.cardCodes.isEmpty() && data.deliveryRecords.isEmpty() && data.templates.isEmpty()) {
+                showMessage(getString(R.string.backup_empty))
+                return@launch
+            }
+            confirmRestore(data)
+        }
+    }
+
+    private fun confirmRestore(data: BackupData) {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.backup_mode_title)
+            .setMessage(
+                getString(
+                    R.string.backup_mode_message,
+                    data.cardCodes.size,
+                    data.deliveryRecords.size,
+                    data.quickSnippets.size
+                )
+            )
+            .setPositiveButton(R.string.backup_mode_merge) { _, _ -> performRestore(data, replace = false) }
+            .setNegativeButton(R.string.backup_mode_replace) { _, _ -> confirmReplace(data) }
+            .setNeutralButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun confirmReplace(data: BackupData) {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.backup_replace_confirm_title)
+            .setMessage(R.string.backup_replace_confirm_message)
+            .setPositiveButton(R.string.confirm) { _, _ -> performRestore(data, replace = true) }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun performRestore(data: BackupData, replace: Boolean) {
+        lifecycleScope.launch {
+            try {
+                val outcome = withContext(Dispatchers.IO) {
+                    repository.restoreBackup(data, replaceExisting = replace)
+                }
+                Toast.makeText(
+                    this@MainActivity,
+                    getString(
+                        R.string.backup_restored,
+                        outcome.codesAdded,
+                        outcome.recordsAdded,
+                        outcome.templatesAdded,
+                        outcome.snippetsAdded
+                    ),
+                    Toast.LENGTH_LONG
+                ).show()
+                // 恢复后重建界面，避免残留旧的「本次文案」状态
+                recreate()
+            } catch (e: Exception) {
+                showMessage(getString(R.string.backup_restore_failed, e.message ?: "未知错误"))
+            }
+        }
+    }
+
+    fun showTypeNamesDialog() {
+        val dialogBinding = DialogTypeNamesBinding.inflate(layoutInflater)
+        dialogBinding.inputA.setText(prefs.typeName(CardType.A))
+        dialogBinding.inputB.setText(prefs.typeName(CardType.B))
+
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.type_names_title)
+            .setView(dialogBinding.root, 0, 0, 0, 0)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.save) { _, _ ->
+                prefs.setTypeName(CardType.A, dialogBinding.inputA.text.toString())
+                prefs.setTypeName(CardType.B, dialogBinding.inputB.text.toString())
+                showMessage(getString(R.string.type_names_saved))
+            }
+            .show()
+    }
+
+    fun showAbout() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.about_title)
+            .setMessage(getString(R.string.about_message, BuildConfig.VERSION_NAME))
+            .setPositiveButton(R.string.confirm, null)
+            .show()
+    }
+
+    private companion object {
+        const val KEY_TAB = "selected_tab"
+        const val TAG_DELIVER = "tab_deliver"
+        const val TAG_INVENTORY = "tab_inventory"
+        const val TAG_QUICK = "tab_quick"
+        const val TAG_HISTORY = "tab_history"
+        const val TAG_TEMPLATE = "tab_template"
+
+        val TAB_IDS = listOf(
+            R.id.nav_deliver,
+            R.id.nav_inventory,
+            R.id.nav_quick,
+            R.id.nav_history,
+            R.id.nav_template
+        )
+    }
+}

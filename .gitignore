@@ -86,3 +86,16 @@ lint/tmp/
 
 # Android Profiling
 *.hprof
+
+# 本项目签名与构建缓存（换电脑需手动拷贝 keystore/ 下的密钥与配置）
+keystore/*.jks
+keystore/*.keystore
+keystore/keystore.properties
+.gradle-home/
+.gradle-local/
+.gradle-native/
+
+# 本机测试 / 模拟器产物
+.avd/
+.emuhome/
+.tmp/

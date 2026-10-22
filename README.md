@@ -1,37 +1,149 @@
-# my-card-codes
+# 卡密管家（CardManager）
 
-#### 介绍
-发卡-app
+小米 14 上使用的本地卡密管理 App：批量导入 A/B 两种卡密，一键生成发货文案并复制，自动扣减库存，保留发货历史与文案快照。完全离线，不需要联网权限。
 
-#### 软件架构
-软件架构说明
+- 包名：`com.example.cardmanager`
+- 版本：1.1.0（versionCode 3）
+- 最低系统：Android 8.0（minSdk 26）
+- 目标：Android 15（targetSdk 35），已在 400×890dp / Android 15 模拟器上验证；小米 14 真机安装见「已知限制」
+- 安装包：[`dist/卡密管家-1.1.0.apk`](dist/卡密管家-1.1.0.apk)
 
+### 1.1.0 更新
 
-#### 安装教程
+- 新增「快捷复制」tab：保存常用话术，停止输入自动保存，点按整行复制，支持搜索。
+- 类型 A/B 的显示名称可自定义（模板页「类型名称」或右上角菜单），A/B 仍作为内部标识。
+- 生成卡密、标记已发货增加二次确认弹窗，避免误触扣库存或误改状态。
+- 备份格式升到 version 2，包含快捷文案；旧版备份仍可导入。
+- 数据库 v1 → v2 自动迁移，升级不会清空已有卡密、模板、历史。
 
-1.  xxxx
-2.  xxxx
-3.  xxxx
+## 功能
 
-#### 使用说明
+| 模块 | 说明 |
+| --- | --- |
+| 发货 | 选类型 → 二次确认 → 生成文案并复制；生成后自动扣 1 张库存并写入历史，可再次复制、确认后标记已发货 |
+| 库存 | A/B 分栏、三态统计（待使用 / 已生成 / 已发货）、粘贴批量导入、TXT 文件导入、去重、长按复制/删除、清空待使用 |
+| 快捷复制 | 常驻第五个 tab：保存常用话术，停止输入自动保存，点按整行即复制，支持搜索标题/正文 |
+| 历史 | 搜索卡密或文案、按类型筛选、按日期分组、查看完整文案快照并再次复制、确认后补标记已发货 |
+| 模板 | A/B 两套独立模板，变量 `{card_code}` `{tutorial_link}` `{disclaimer}` `{date}`；链接/声明为空时整行删除 |
+| 备份 | 导出 JSON、从备份合并或覆盖恢复；换机、重装不丢卡 |
 
-1.  xxxx
-2.  xxxx
-3.  xxxx
+关键保障：
 
-#### 参与贡献
+- 取卡、扣库存、写发货记录在 **同一个 Room 事务** 里，任一步失败整体回滚。
+- 历史记录保存的是 **生成当时的完整文案**，之后改模板不会影响旧记录。
+- 生成卡密、标记已发货都有二次确认弹窗，避免误触扣卡或误改状态。
+- 一张卡密最多一条发货记录（`card_code_id` 唯一索引）。
+- 升级安装（相同包名 + 相同签名 + `versionCode` 递增）不会清空本地数据。
 
-1.  Fork 本仓库
-2.  新建 Feat_xxx 分支
-3.  提交代码
-4.  新建 Pull Request
+## 界面
 
+设计规范：[`docs/design-system.md`](docs/design-system.md)；设计稿：[`docs/mockups/screens.png`](docs/mockups/screens.png)。
 
-#### 特技
+实机截图：[`docs/screenshots/`](docs/screenshots/)
 
-1.  使用 Readme\_XXX.md 来支持不同的语言，例如 Readme\_en.md, Readme\_zh.md
-2.  Gitee 官方博客 [blog.gitee.com](https://blog.gitee.com)
-3.  你可以 [https://gitee.com/explore](https://gitee.com/explore) 这个地址来了解 Gitee 上的优秀开源项目
-4.  [GVP](https://gitee.com/gvp) 全称是 Gitee 最有价值开源项目，是综合评定出的优秀开源项目
-5.  Gitee 官方提供的使用手册 [https://gitee.com/help](https://gitee.com/help)
-6.  Gitee 封面人物是一档用来展示 Gitee 会员风采的栏目 [https://gitee.com/gitee-stars/](https://gitee.com/gitee-stars/)
+| 发货 | 生成确认 | 快捷复制 | 历史 |
+| --- | --- | --- | --- |
+| ![发货](docs/screenshots/01-deliver.png) | ![确认](docs/screenshots/02-confirm.png) | ![快捷复制](docs/screenshots/04-quick.png) | ![历史](docs/screenshots/05-history.png) |
+
+| 库存 | 模板 | 类型名称 | 深色模式 |
+| --- | --- | --- | --- |
+| ![库存](docs/screenshots/03-inventory.png) | ![模板](docs/screenshots/06-template.png) | ![类型名称](docs/screenshots/07-type-names.png) | ![深色](docs/screenshots/08-dark.png) |
+
+## 技术栈
+
+- Kotlin 1.9.24，Android Gradle Plugin 8.6.1，Gradle 8.7
+- 单 `MainActivity` + 4 个 Fragment + 底部导航
+- Material Components 3（XML + ViewBinding）
+- Room 2.6.1（KSP）本地数据库
+- 协程 + StateFlow
+- Gson（备份 JSON）
+
+项目没用 Compose，也没有联网框架，构建链更短，方便在不同电脑上复现同一个 APK。
+
+### 目录
+
+```
+app/src/main/java/com/example/cardmanager/
+├── CardManagerApp.kt           Application：数据库、仓库、偏好
+├── MainActivity.kt             底部导航、备份/恢复入口、系统栏适配
+├── data/                       Room 实体、DAO、数据库
+├── repository/                 事务发货、导入、备份恢复
+├── ui/                         五个页面 + ViewModel + 列表适配器
+│   └── view/                   类型卡、胶囊高亮 Span
+└── util/                       模板渲染、导入解析、时间格式、偏好
+docs/                          设计规范、设计稿、验收记录
+keystore/                      签名密钥与配置（不进 Git，见下方说明）
+```
+
+## 构建
+
+环境：JDK 17、Android SDK 35（build-tools 34+）。
+
+```bash
+./gradlew :app:assembleRelease
+# 产物：app/build/outputs/apk/release/app-release.apk
+```
+
+Android Studio：直接打开项目根目录，等待 Gradle 同步完成，Build → Generate Signed Bundle / APK 也可以，但推荐直接跑上面的命令，签名配置已经接好。
+
+命令行构建如果提示找不到 SDK，在项目根目录新建 `local.properties`（不进 Git）：
+
+```properties
+sdk.dir=/path/to/Android/sdk
+```
+
+或者设置环境变量 `ANDROID_HOME`。
+
+调试构建用 `./gradlew :app:assembleDebug`；如果本机无法写 `~/.android`，项目会优先使用 `keystore/debug.keystore`（可选，不影响正式包）。
+
+## 签名：两台电脑必须用同一套密钥
+
+签名配置在 `app/build.gradle.kts` 中读取 `keystore/keystore.properties`：
+
+```properties
+storeFile=keystore/cardmanager-release.jks
+storePassword=******
+keyAlias=cardmanager
+keyPassword=******
+```
+
+这两个文件已被 `.gitignore` 排除。**换电脑时，把 `.jks` 和 `keystore.properties` 一起拷贝过去，不要在新电脑上重新创建密钥**，否则新 APK 无法覆盖安装旧版本。
+
+详细步骤与备份要求见 [`keystore/README.md`](keystore/README.md)。
+
+升级发布时的检查清单：
+
+1. `applicationId` 保持 `com.example.cardmanager`。
+2. 使用同一份 `cardmanager-release.jks` 和相同的 Alias/密码。
+3. `versionCode` 递增（当前 3），`versionName` 按需修改。
+4. `./gradlew :app:assembleRelease`，用 `apksigner verify --print-certs` 核对证书指纹。
+5. 手机直接安装新 APK（或 `adb install -r`），库存、模板、历史都会保留。
+
+当前证书 SHA-256：
+
+```
+8bb6a4a112202a0959520c233e9a64fe2380998235dfc9e68121d147fe30a765
+```
+
+## 数据与备份
+
+- 数据库：`cardmanager.db`（应用私有目录），四张表 `card_codes` / `card_templates` / `delivery_records` / `quick_snippets`。
+- 备份入口：发货页或模板页右上角「⋮ → 数据与备份」，也可以点模板页底部「数据与备份」。
+- 导出：写 JSON 到系统文件选择器指定的位置，包含卡密、模板、发货记录、快捷文案（备份格式 version 2，旧版备份仍可导入）。
+- 恢复：
+  - **合并**：保留本机数据，补齐缺失卡密与记录；模板在本机仍是出厂默认时用备份覆盖，已改过的模板保持不动。
+  - **覆盖**：清空本机卡密、模板、记录后完全恢复。
+- 建议每次大批量导入后导出一次备份，`.jks` 与备份文件分开保存。
+
+## 已知限制
+
+- 不联网、无账号、无云同步（按需求设计）。
+- 卡密去重按「去除首尾空白后的完整字符串」判断，大小写不同会被视为两张不同的卡。
+- 类型名称只改显示文字，数据库里仍然是 A/B 标识；改名字不会影响已有卡密、模板和历史。
+- 导入 TXT 走系统文件选择器，不同 ROM 的文件界面略有差异。
+- 小米 HyperOS 首次用 adb 安装需要在开发者选项里打开「USB 安装」，并在手机上确认；普通点击 APK 安装不受影响。
+- 本版本未实现应用锁/指纹解锁，知道手机密码的人可以直接打开。
+
+## 验收记录
+
+单元测试 17 项全部通过，模拟器上走通了旧版数据库迁移、导入去重、二次确认发货/标记发货、快捷文案自动保存与搜索、类型名称修改、备份导出/合并恢复（含快捷文案）。详见 [`docs/verification.md`](docs/verification.md)。

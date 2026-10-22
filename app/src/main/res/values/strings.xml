@@ -1,0 +1,196 @@
+<resources>
+    <string name="app_name">卡密管家</string>
+
+    <!-- 底部导航 -->
+    <string name="nav_deliver">发货</string>
+    <string name="nav_inventory">库存</string>
+    <string name="nav_history">历史</string>
+    <string name="nav_template">模板</string>
+
+    <!-- 发货 -->
+    <string name="deliver_title">卡密管家</string>
+    <string name="deliver_subtitle">选类型，生成文案并复制</string>
+    <string name="deliver_subtitle_generated">已生成，等待发货</string>
+    <string name="deliver_section">本次文案 · %1$s</string>
+    <string name="deliver_edit_template">编辑模板</string>
+    <string name="deliver_tag_example">示例卡密</string>
+    <string name="deliver_tag_generated">已扣减库存</string>
+    <string name="deliver_generate">生成文案并复制</string>
+    <string name="deliver_generate_empty">%1$s 库存为 0 · 去导入</string>
+    <string name="deliver_copy_again">再次复制文案</string>
+    <string name="deliver_mark_shipped">标记为已发货</string>
+    <string name="deliver_note_idle">生成后自动扣减 1 张库存，并写入发货记录</string>
+    <string name="deliver_note_generated">标记已发货不会再次扣减库存</string>
+    <string name="deliver_confirm_generate_title">生成并复制？</string>
+    <string name="deliver_confirm_generate_message">将从「%1$s」取出 1 张卡密，立即扣减库存并写入发货记录。\n\n当前可用 %2$d 张。</string>
+    <string name="deliver_confirm_generate_action">确认生成</string>
+    <string name="deliver_confirm_ship_title">确认已发货？</string>
+    <string name="deliver_confirm_ship_message">确认这张卡密已经发给买家？\n\n标记后不会再次扣减库存，历史记录会保留。</string>
+    <string name="deliver_confirm_ship_action">确认已发货</string>
+    <string name="deliver_recent">最近发货</string>
+    <string name="deliver_example_code">ABCD-1234-EFGH</string>
+    <string name="deliver_time_just_now">刚刚生成</string>
+    <string name="deliver_copied">已复制到剪贴板 · 剩余 %1$d 张</string>
+    <string name="deliver_copied_again">已再次复制</string>
+    <string name="deliver_generate_failed">生成失败：%1$s</string>
+    <string name="deliver_no_stock">%1$s 已经没有可用的卡密</string>
+    <string name="deliver_no_template">模板缺失，请先到「模板」页保存一份</string>
+    <string name="deliver_marked_shipped">已标记为已发货</string>
+    <string name="deliver_stock_change">库存 %1$d → %2$d · 已复制到剪贴板</string>
+    <string name="deliver_preview_meta_example">模板预览 · 示例卡密</string>
+    <string name="deliver_preview_meta_generated">卡密已写入 · %1$s</string>
+    <string name="code_copied">卡密已复制</string>
+
+    <!-- 通用 -->
+    <string name="cancel">取消</string>
+    <string name="confirm">确定</string>
+    <string name="delete">删除</string>
+    <string name="save">保存</string>
+    <string name="copy">复制</string>
+    <string name="more">更多</string>
+    <string name="back">返回</string>
+    <string name="type_a">类型 A</string>
+    <string name="type_b">类型 B</string>
+    <string name="action_more">更多操作</string>
+    <string name="copied">已复制</string>
+
+    <!-- 库存 -->
+    <string name="inventory_title">库存</string>
+    <string name="inventory_subtitle_empty">还没有卡密</string>
+    <string name="inventory_subtitle_total">共 %1$d 张</string>
+    <string name="inventory_subtitle_last_import">共 %1$d 张 · 最近导入新增 %2$d 张</string>
+    <string name="inventory_stat_unused">待使用</string>
+    <string name="inventory_stat_generated">已生成</string>
+    <string name="inventory_stat_shipped">已发货</string>
+    <string name="inventory_tab_a">类型 A</string>
+    <string name="inventory_tab_b">类型 B</string>
+    <string name="inventory_empty_title">还没有 %1$s 卡密</string>
+    <string name="inventory_empty_hint">粘贴多行卡密或导入 TXT 文件，重复内容会自动跳过</string>
+    <string name="inventory_import_paste">粘贴导入</string>
+    <string name="inventory_import_file">导入 TXT 文件</string>
+    <string name="inventory_import_file_error">读取文件失败</string>
+    <string name="inventory_clear_unused">清空待使用（%1$s）</string>
+    <string name="inventory_clear_confirm_title">清空待使用卡密？</string>
+    <string name="inventory_clear_confirm_message">将删除类型 %1$s 下全部「待使用」卡密，共 %2$d 张。已生成、已发货的卡密与历史记录不受影响。</string>
+    <string name="inventory_clear_done">已删除 %1$d 张待使用卡密</string>
+    <string name="inventory_delete_title">删除这张卡密？</string>
+    <string name="inventory_delete_message">%1$s\n\n删除后不会再参与发货，历史记录中的文案会保留。</string>
+    <string name="inventory_deleted">已删除</string>
+    <string name="inventory_imported_at">%1$s 导入</string>
+    <string name="inventory_used_at">%1$s 已生成</string>
+    <string name="inventory_shipped_at">%1$s 已发货</string>
+
+    <!-- 导入弹窗 -->
+    <string name="import_title">粘贴导入 · %1$s</string>
+    <string name="import_hint">每行一张卡密，空行和首尾空格会自动忽略。</string>
+    <string name="import_edit_hint">粘贴卡密，每行一张</string>
+    <string name="import_counter">识别 %1$d 行 · 新增 %2$d 张 · 重复 %3$d 行</string>
+    <string name="import_action">导入 %1$d 张</string>
+    <string name="import_done">新增 %1$d 张，跳过重复 %2$d 行</string>
+    <string name="import_nothing">没有可导入的卡密</string>
+    <string name="import_failed">导入失败：%1$s</string>
+
+    <!-- 历史 -->
+    <string name="history_title">发货记录</string>
+    <string name="history_subtitle">共 %1$d 条 · 全部保存在本机</string>
+    <string name="history_search_hint">搜索卡密或文案</string>
+    <string name="history_filter_all">全部</string>
+    <string name="history_filter_type">类型 %1$s</string>
+    <string name="history_empty_title">还没有发货记录</string>
+    <string name="history_empty_hint">生成第一张卡密后，文案快照会出现在这里</string>
+    <string name="history_no_result_title">没有匹配的记录</string>
+    <string name="history_no_result_hint">换个关键词，或切回「全部」类型</string>
+    <string name="history_detail_title">发货详情</string>
+    <string name="history_detail_created">生成于 %1$s</string>
+    <string name="history_detail_shipped">发货于 %1$s</string>
+    <string name="history_detail_copy">复制文案</string>
+    <string name="history_detail_mark_shipped">标记为已发货</string>
+
+    <!-- 模板 -->
+    <string name="template_subtitle">分别编辑两种类型的发货文案</string>
+    <string name="template_title">模板</string>
+    <string name="template_name">模板名称</string>
+    <string name="template_content">文案内容</string>
+    <string name="template_content_hint">每行一张卡密…</string>
+    <string name="template_content_helper">卡密：{card_code}</string>
+    <string name="template_tutorial">教程链接</string>
+    <string name="template_tutorial_hint">https://…</string>
+    <string name="template_disclaimer">免责声明</string>
+    <string name="template_disclaimer_hint">留空则整行不显示</string>
+    <string name="template_tokens">可用变量，点击插入</string>
+    <string name="template_note">保存后立即生效，历史记录不受影响</string>
+    <string name="template_save">保存模板</string>
+    <string name="template_reset">恢复默认</string>
+    <string name="template_saved">模板已保存</string>
+    <string name="template_saved_type">%1$s 模板已保存</string>
+    <string name="template_reset_title">恢复默认模板？</string>
+    <string name="template_reset_message">当前编辑内容会被默认模板替换，保存后才会写入。历史记录不受影响。</string>
+    <string name="template_reset_done">已填入默认模板，请点击保存</string>
+    <string name="template_unsaved_title">放弃未保存的修改？</string>
+    <string name="template_unsaved_message">切换类型后，当前未保存的修改会丢失。</string>
+    <string name="template_unsaved_keep">继续编辑</string>
+    <string name="template_unsaved_discard">放弃修改</string>
+    <string name="template_empty_content">文案内容不能为空</string>
+    <string name="template_backup">数据与备份</string>
+    <string name="template_backup_sub">导出 JSON / 从备份恢复 · 换机不丢卡</string>
+    <string name="backup_title">数据与备份</string>
+    <string name="backup_export">导出备份</string>
+    <string name="backup_restore">从备份恢复</string>
+    <string name="backup_exporting">正在导出…</string>
+    <string name="backup_exported">备份已导出</string>
+    <string name="backup_export_failed">导出失败：%1$s</string>
+    <string name="backup_reading">正在读取备份…</string>
+    <string name="backup_mode_title">如何恢复？</string>
+    <string name="backup_mode_message">备份中有 %1$d 张卡密、%2$d 条发货记录、%3$d 条快捷文案。\n\n合并：保留本机数据，只补齐缺失项。\n覆盖：清空本机数据后完全恢复。</string>
+    <string name="backup_mode_merge">合并</string>
+    <string name="backup_mode_replace">覆盖</string>
+    <string name="backup_replace_confirm_title">覆盖本机数据？</string>
+    <string name="backup_replace_confirm_message">本机现有的卡密、模板和发货记录会被全部删除，且无法撤销。</string>
+    <string name="backup_restored">恢复完成：卡密 %1$d · 记录 %2$d · 模板 %3$d · 快捷 %4$d</string>
+    <string name="backup_restore_failed">恢复失败：%1$s</string>
+    <string name="backup_file_invalid">读取失败：%1$s</string>
+    <string name="backup_empty">备份文件里没有可恢复的数据</string>
+    <!-- 类型名称 -->
+    <string name="type_names">类型名称</string>
+    <string name="type_names_sub">当前：%1$s · %2$s</string>
+    <string name="type_names_title">自定义类型名称</string>
+    <string name="type_names_message">改的只是显示名称，A/B 标识、已有卡密和历史都不受影响。留空则恢复默认。</string>
+    <string name="type_name_a_hint">类型 A 的名称</string>
+    <string name="type_name_b_hint">类型 B 的名称</string>
+    <string name="type_names_saved">类型名称已更新</string>
+
+    <!-- 快捷复制 -->
+    <string name="nav_quick">快捷复制</string>
+    <string name="quick_title">快捷复制</string>
+    <string name="quick_subtitle">常用文案，点一下即复制</string>
+    <string name="quick_count">共 %1$d 条 · 编辑后自动保存</string>
+    <string name="quick_search_hint">搜索标题或内容</string>
+    <string name="quick_empty_title">还没有快捷文案</string>
+    <string name="quick_empty_hint">把常用话术存进来，下次点一下就能复制</string>
+    <string name="quick_no_result_title">没有匹配的文案</string>
+    <string name="quick_no_result_hint">换个关键词试试</string>
+    <string name="quick_new">新建</string>
+    <string name="quick_new_title">新建快捷文案</string>
+    <string name="quick_edit_title">编辑快捷文案</string>
+    <string name="quick_field_title">标题</string>
+    <string name="quick_field_title_hint">可选，默认取正文首行</string>
+    <string name="quick_field_content">内容</string>
+    <string name="quick_field_content_hint">输入要保存的内容，停止输入后自动保存</string>
+    <string name="quick_autosaving">正在保存…</string>
+    <string name="quick_autosave_hint">输入后自动保存</string>
+    <string name="quick_autosaved">已自动保存 · %1$s</string>
+    <string name="quick_done">完成</string>
+    <string name="quick_copy">复制内容</string>
+    <string name="quick_copied">已复制「%1$s」</string>
+    <string name="quick_copy_empty">内容为空，先输入一点内容</string>
+    <string name="quick_delete">删除</string>
+    <string name="quick_delete_title">删除这条快捷文案？</string>
+    <string name="quick_delete_message">「%1$s」删除后无法恢复。</string>
+    <string name="quick_deleted">已删除</string>
+    <string name="quick_updated">%1$s 更新</string>
+    <string name="quick_edit">编辑</string>
+    <string name="quick_tap_to_copy">点按复制</string>
+
+    <string name="about_title">关于</string>
+    <string name="about_message">卡密管家 %1$s\n本地运行，不需要联网，数据只保存在本机。\n建议定期在「模板 → 数据与备份」导出备份。</string>
+</resources>
