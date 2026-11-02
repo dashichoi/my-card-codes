@@ -15,7 +15,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         QuickSnippet::class,
         CardTypeEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -28,6 +28,12 @@ abstract class AppDatabase : RoomDatabase() {
 
     companion object {
         private const val DB_NAME = "cardmanager.db"
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE quick_snippets ADD COLUMN imagesJson TEXT NOT NULL DEFAULT '[]'")
+                db.execSQL("ALTER TABLE quick_snippets ADD COLUMN isPinned INTEGER NOT NULL DEFAULT 0")
+            }
+        }
 
         /** 1.0.x（version=1）→ 1.1.0（version=2）：只新增快捷文案表，原数据不动。 */
         private val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -80,7 +86,7 @@ abstract class AppDatabase : RoomDatabase() {
                 AppDatabase::class.java,
                 DB_NAME
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .build()
                 .also { instance = it }
         }

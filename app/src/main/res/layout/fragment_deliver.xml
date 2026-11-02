@@ -70,6 +70,7 @@
             <HorizontalScrollView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:fillViewport="true"
                 android:scrollbars="none">
 
                 <LinearLayout
@@ -78,6 +79,16 @@
                     android:layout_height="wrap_content"
                     android:orientation="horizontal" />
             </HorizontalScrollView>
+
+            <TextView
+                android:id="@+id/queueStep"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="@string/deliver_step_waiting"
+                android:textColor="@color/brand"
+                android:textSize="12sp"
+                android:textStyle="bold" />
 
             <!-- 区块标题 -->
             <LinearLayout
@@ -291,13 +302,13 @@
             android:layout_width="match_parent"
             android:layout_height="56dp"
             android:text="@string/deliver_generate"
-            app:icon="@drawable/ic_copy" />
+            app:icon="@drawable/ic_nav_deliver" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnMarkShipped"
-            style="@style/Widget.CardManager.Button.Outlined"
+            style="@style/Widget.CardManager.Button"
             android:layout_width="match_parent"
-            android:layout_height="50dp"
+            android:layout_height="56dp"
             android:layout_marginTop="10dp"
             android:text="@string/deliver_mark_shipped"
             android:visibility="gone"

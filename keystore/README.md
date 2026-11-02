@@ -1,58 +1,31 @@
-# 签名密钥说明
+# 多电脑共用正式签名
 
-这个目录里有两个文件（都不进 Git）：
+2026-10-23 经用户授权重新生成正式密钥。新密钥不能覆盖旧证书签名的安装包；旧版须先导出数据备份，再更换新版并恢复。
 
-| 文件 | 作用 | 是否必须备份 |
-| --- | --- | --- |
-| `cardmanager-release.jks` | 正式签名密钥，决定 APK 能否覆盖升级 | **必须，丢失无法找回** |
-| `keystore.properties` | 密钥路径、密码、Alias | **必须**，和 `.jks` 一起保存 |
-| `debug.keystore` | 仅本机调试用，可删 | 不需要 |
+## 固定签名包
 
-> 密码只写在 `keystore.properties` 里，本文档不记录密码。请把它存进密码管理器，不要发到群里或提交到仓库。
+本机密钥目录：`C:/Users/caiwq/.cardmanager/signing`。
+迁移包：`C:/Users/caiwq/.cardmanager/CardManager-signing-private.zip`。
+包内含私钥和密码，ZIP 本身未加密，请仅通过私人加密存储或可信离线介质转移，不提交 Git、不随 APK 分发。
 
-## 为什么必须固定一套密钥
+## 其他电脑
 
-Android 只允许「包名相同 + 签名相同 + versionCode 不小于已安装版本」的 APK 覆盖安装。换电脑后如果重新生成密钥，新 APK 会提示签名冲突，只能卸载重装，本地库存和历史会一起丢掉。
+把同一份迁移包解压到用户主目录下 `.cardmanager/signing/`，确保 keystore.properties 和 cardmanager-release.jks 直接位于该目录。无需修改代码即可构建。
 
-## 换到第二台电脑
+也可以将签名包解压至自己的私有同步文件夹，每台 Windows 电脑执行一次：
 
-1. 通过加密 U 盘 / 私有网盘把 **`cardmanager-release.jks`** 和 **`keystore.properties`** 一起拷到新电脑。
-2. 放到新电脑项目的 `keystore/` 目录下，保持文件名一致（或在 `keystore.properties` 里改 `storeFile` 路径）。
-3. 不要在其他电脑执行 `Create new keystore`，也不要改 Alias。
-4. 构建后核对证书指纹，应该与下面一致：
-
-```bash
-$ANDROID_HOME/build-tools/35.0.1/apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk
+```powershell
+./scripts/set-signing-directory.ps1 -Directory '实际的私有同步目录'
 ```
 
-期望的 SHA-256：
+随后重启终端和 Android Studio。该脚本只指定目录，文件同步由你的同步软件完成；当前尚未配置云端同步服务。macOS/Linux 设置环境变量 CARD_MANAGER_SIGNING_DIR 指向同一套文件。
 
+## 发布校验
+
+正式构建只读取上述共享目录，不再使用仓库内旧签名配置，不再退回 debug 签名。证书必须匹配版本库中 `keystore/release-cert.sha256` 登记的指纹；缺少文件或证书不匹配会阻止打包。之后各电脑不得重新生成密钥，必须复用这套包。
+
+```powershell
+./gradlew.bat :app:testDebugUnitTest :app:assembleRelease
 ```
-8bb6a4a112202a0959520c233e9a64fe2380998235dfc9e68121d147fe30a765
-```
 
-5. 修改 `versionCode` 后打包安装，确认旧数据仍在。
-
-## 备份建议
-
-- 至少两份离线备份（例如两块加密 U 盘），放在不同地方。
-- `.jks` 与密码分开保存；密码管理器里记一份，纸质记录一份也可以。
-- 备份前先确认能打开：`keytool -list -v -keystore cardmanager-release.jks -alias cardmanager`。
-- 不要把 `.jks`、`keystore.properties` 提交到 Git，也不要发到聊天工具里。
-
-## 密钥丢失的后果
-
-- 已安装的 App 无法再升级，只能卸载重装。
-- 卸载会清除本地数据库，所以升级前务必用 App 内的「数据与备份」导出一份 JSON。
-- Google Play 之外的分发没有找回渠道，因此备份密钥比备份代码更重要。
-
-## 当前密钥参数
-
-| 项 | 值 |
-| --- | --- |
-| 文件名 | `cardmanager-release.jks` |
-| 格式 | JKS |
-| Alias | `cardmanager` |
-| 算法 | RSA 2048 |
-| 有效期 | 10000 天（约 27 年） |
-| 证书主体 | `CN=CardManager, OU=Personal, O=CardManager, L=Beijing, ST=Beijing, C=CN` |
+密码与密钥都在仓库外；Git 仅记录公开证书指纹和配置脚本。备份签名包后长期保留，丢失仍会造成无法覆盖升级。

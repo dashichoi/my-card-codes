@@ -4,6 +4,7 @@ import android.app.Application
 import com.example.cardmanager.data.AppDatabase
 import com.example.cardmanager.repository.CardRepository
 import com.example.cardmanager.util.AppPrefs
+import com.example.cardmanager.util.ImageStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -11,7 +12,8 @@ import kotlinx.coroutines.launch
 
 class CardManagerApp : Application() {
 
-    val repository: CardRepository by lazy { CardRepository(AppDatabase.get(this)) }
+    val imageStore: ImageStore by lazy { ImageStore(this) }
+    val repository: CardRepository by lazy { CardRepository(AppDatabase.get(this), imageStore) }
 
     val prefs: AppPrefs by lazy { AppPrefs(this) }
 
@@ -24,6 +26,11 @@ class CardManagerApp : Application() {
             runCatching {
                 repository.ensureDefaultTypes { key -> prefs.legacyTypeName(key) }
                 prefs.clearLegacyTypeNames()
+                if (!prefs.demoDataAdded) {
+                    repository.ensureDemoData()
+                    prefs.demoDataAdded = true
+                    prefs.notifyTypesChanged()
+                }
             }
         }
     }

@@ -186,7 +186,7 @@ class HistoryFragment : Fragment(R.layout.fragment_history) {
         dialogBinding.btnMarkShipped.setOnClickListener {
             MaterialAlertDialogBuilder(requireContext())
                 .setTitle(R.string.deliver_confirm_ship_title)
-                .setMessage(R.string.deliver_confirm_ship_message)
+                .setMessage(getString(R.string.deliver_confirm_ship_message, record.code))
                 .setNegativeButton(R.string.cancel, null)
                 .setPositiveButton(R.string.deliver_confirm_ship_action) { _, _ ->
                     viewModel.markShipped(record)

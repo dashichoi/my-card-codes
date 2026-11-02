@@ -30,6 +30,12 @@ interface DeliveryRecordDao {
     @Query("SELECT * FROM delivery_records WHERE type = :type ORDER BY createdAt DESC LIMIT 1")
     fun observeLatest(type: String): Flow<DeliveryRecord?>
 
+    @Query("SELECT * FROM delivery_records WHERE type = :type AND status = 'PENDING' ORDER BY createdAt ASC, id ASC LIMIT 1")
+    fun observePending(type: String): Flow<DeliveryRecord?>
+
+    @Query("SELECT * FROM delivery_records WHERE type = :type AND status = 'PENDING' ORDER BY createdAt ASC, id ASC LIMIT 1")
+    suspend fun firstPending(type: String): DeliveryRecord?
+
     @Query("SELECT COUNT(*) FROM delivery_records")
     fun observeCount(): Flow<Int>
 

@@ -67,7 +67,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="6dp"
-            android:text="张可用"
+            android:text="张待取出"
             android:textColor="@color/text_secondary"
             android:textSize="11.5sp" />
     </LinearLayout>
@@ -77,7 +77,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="5dp"
-        android:text="已生成 0 · 已发货 0"
+        android:text="发送中 0 · 已发货 0"
         android:textColor="@color/text_secondary"
         android:textSize="11sp" />
 

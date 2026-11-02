@@ -23,6 +23,7 @@ import com.example.cardmanager.data.CardTemplate
 import com.example.cardmanager.data.CardTypeEntity
 import com.example.cardmanager.databinding.FragmentTemplateBinding
 import com.example.cardmanager.util.TemplateRenderer
+import com.example.cardmanager.util.Defaults
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.launch
 
@@ -100,6 +101,18 @@ class TemplateFragment : Fragment(R.layout.fragment_template) {
         // 类型集合没变就只更新选中态，避免输入被打断
         val typesChanged = state.types.map { it.key to it.name } != lastRenderedTypes.map { it.key to it.name }
         if (typesChanged) {
+            // 仅同步未自定义的名称，正文、链接及当前编辑中的其他字段保持原样。
+            val oldName = lastRenderedTypes.firstOrNull { it.key == currentType }?.name
+            val newName = state.types.firstOrNull { it.key == currentType }?.name
+            val base = baseline
+            if (oldName != null && newName != null && oldName != newName && base != null &&
+                Defaults.isDefaultName(base.name, currentType, oldName)) {
+                val syncedName = Defaults.templateName(newName)
+                if (binding.inputName.text.toString().trim() == base.name) {
+                    binding.inputName.setText(syncedName)
+                }
+                baseline = base.copy(name = syncedName)
+            }
             lastRenderedTypes = state.types
             buildSegments(state)
         } else {
@@ -205,7 +218,7 @@ class TemplateFragment : Fragment(R.layout.fragment_template) {
         if (type.isEmpty()) return
         viewLifecycleOwner.lifecycleScope.launch {
             val template = viewModel.load(type) ?: viewModel.defaultTemplate(type)
-            if (_binding == null) return@launch
+            if (_binding == null || currentType != type) return@launch
             applyTemplate(template)
         }
     }
@@ -228,7 +241,9 @@ class TemplateFragment : Fragment(R.layout.fragment_template) {
 
     private fun save() {
         if (currentType.isEmpty()) return
-        val name = binding.inputName.text.toString().trim()
+        val type = currentType
+        val editor = binding
+        val name = binding.inputName.text.toString().trim().ifBlank { viewModel.defaultTemplate(currentType).name }
         val content = binding.inputContent.text.toString()
         val tutorial = binding.inputTutorial.text.toString().trim()
         val disclaimer = binding.inputDisclaimer.text.toString().trim()
@@ -239,15 +254,25 @@ class TemplateFragment : Fragment(R.layout.fragment_template) {
             return
         }
 
-        viewModel.save(currentType, name, content, tutorial, disclaimer)
-        baseline = CardTemplate(
-            type = currentType,
-            name = name,
-            content = content,
-            tutorialUrl = tutorial,
-            disclaimer = disclaimer,
-            updatedAt = System.currentTimeMillis()
-        )
+        val typeName = viewModel.uiState.value.types.firstOrNull { it.key == type }?.name ?: type
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.template_save_confirm_title)
+            .setMessage(getString(R.string.template_save_confirm_message, typeName, name))
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.template_save_confirm_action) { _, _ ->
+                if (_binding !== editor || currentType != type) return@setPositiveButton
+                viewModel.save(type, name, content, tutorial, disclaimer)
+                editor.inputName.setText(name)
+                baseline = CardTemplate(
+                    type = type,
+                    name = name,
+                    content = content,
+                    tutorialUrl = tutorial,
+                    disclaimer = disclaimer,
+                    updatedAt = System.currentTimeMillis()
+                )
+            }
+            .show()
     }
 
     private fun confirmReset() {

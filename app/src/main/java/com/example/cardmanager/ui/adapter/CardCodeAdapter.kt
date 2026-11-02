@@ -29,7 +29,7 @@ class CardCodeAdapter(
         val b = holder.binding
         b.code.text = item.code
         b.meta.text = when (item.status) {
-            CardStatus.GENERATED -> "${Formatters.friendlyTime(item.usedAt ?: item.importedAt)} 已生成"
+            CardStatus.GENERATED -> "${Formatters.friendlyTime(item.usedAt ?: item.importedAt)} 取出待发送"
             CardStatus.SHIPPED -> "${Formatters.friendlyTime(item.shippedAt ?: item.usedAt ?: item.importedAt)} 已发货"
             else -> "${Formatters.friendlyTime(item.importedAt)} 导入"
         }

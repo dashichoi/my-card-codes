@@ -99,3 +99,6 @@ keystore/keystore.properties
 .avd/
 .emuhome/
 .tmp/
+
+# 聊天中上传的本地附件
+.codex-remote-attachments/

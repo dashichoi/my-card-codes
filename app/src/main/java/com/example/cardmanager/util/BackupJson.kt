@@ -19,7 +19,7 @@ import com.google.gson.JsonParser
 object BackupJson {
 
     const val APP_ID = "cardmanager"
-    const val VERSION = 3
+    const val VERSION = 4
 
     private val gson: Gson = GsonBuilder()
         .setPrettyPrinting()
@@ -126,11 +126,14 @@ object BackupJson {
         val snippets = root.arr("quickSnippets")?.mapNotNull { el ->
             val o = runCatching { el.asJsonObject }.getOrNull() ?: return@mapNotNull null
             val content = o.str("content")
-            if (content.isBlank()) return@mapNotNull null
+            val imagesJson = ImageNames.encode(ImageNames.decode(o.str("imagesJson").ifBlank { "[]" }))
+            if (content.isBlank() && ImageNames.decode(imagesJson).isEmpty()) return@mapNotNull null
             QuickSnippet(
                 id = o.long("id"),
                 title = o.str("title"),
                 content = content,
+                imagesJson = imagesJson,
+                isPinned = o.get("isPinned")?.takeIf { it.isJsonPrimitive }?.asBoolean ?: false,
                 createdAt = o.long("createdAt").takeIf { it > 0 } ?: System.currentTimeMillis(),
                 updatedAt = o.long("updatedAt").takeIf { it > 0 } ?: System.currentTimeMillis()
             )

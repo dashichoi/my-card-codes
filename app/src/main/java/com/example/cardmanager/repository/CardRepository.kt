@@ -14,6 +14,11 @@ import com.example.cardmanager.data.QuickSnippet
 import com.example.cardmanager.data.TypeStatusCount
 import com.example.cardmanager.util.BackupJson
 import com.example.cardmanager.util.Defaults
+import com.example.cardmanager.util.DemoData
+import com.example.cardmanager.util.ImageStore
+import com.example.cardmanager.util.ImageNames
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import com.example.cardmanager.util.ImportParser
 import com.example.cardmanager.util.TemplateRenderer
 import kotlinx.coroutines.CancellationException
@@ -24,7 +29,13 @@ import java.time.Instant
  * 所有写操作都收敛在这里。
  * 取卡、扣库存、写发货记录必须处于同一个事务中，任何一步失败整体回滚。
  */
-class CardRepository(private val db: AppDatabase) {
+class CardRepository(private val db: AppDatabase, private val imageStore: ImageStore? = null) {
+    private val mediaMutex = Mutex()
+    suspend fun <T> withMediaLock(block: suspend () -> T): T = mediaMutex.withLock { block() }
+    private suspend fun cleanImages() {
+        imageStore?.collectUnused(quickDao.getAll().flatMap { it.imageNames() }.toSet())
+    }
+    suspend fun collectUnusedImages() = mediaMutex.withLock { cleanImages() }
 
     private val codeDao = db.cardCodeDao()
     private val templateDao = db.cardTemplateDao()
@@ -44,11 +55,15 @@ class CardRepository(private val db: AppDatabase) {
 
     fun observeUnused(type: String): Flow<Int> = codeDao.observeCount(type, CardStatus.UNUSED)
 
+    fun observeFirstUnused(type: String): Flow<CardCode?> = codeDao.observeFirstUnused(type)
+
     fun observeTotal(type: String): Flow<Int> = codeDao.observeTotal(type)
 
     fun observeTemplates(): Flow<List<CardTemplate>> = templateDao.observeAll()
 
     fun observeRecordCount(): Flow<Int> = recordDao.observeCount()
+
+    fun observePendingRecord(type: String): Flow<DeliveryRecord?> = recordDao.observePending(type)
 
     fun observeLatestRecord(type: String): Flow<DeliveryRecord?> = recordDao.observeLatest(type)
 
@@ -81,8 +96,12 @@ class CardRepository(private val db: AppDatabase) {
                 )
             }
             typeDao.getAll().forEach { type ->
-                if (templateDao.get(type.key) == null) {
+                val template = templateDao.get(type.key)
+                if (template == null) {
                     templateDao.insertIfMissing(Defaults.template(type.key, type.name))
+                } else if (Defaults.isDefaultName(template.name, type.key, type.name) &&
+                    template.name != Defaults.templateName(type.name)) {
+                    templateDao.upsert(template.copy(name = Defaults.templateName(type.name)))
                 }
             }
         }
@@ -104,7 +123,32 @@ class CardRepository(private val db: AppDatabase) {
     suspend fun renameType(key: String, name: String) {
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return
-        typeDao.rename(key, trimmed)
+        db.withTransaction {
+            val oldType = typeDao.get(key) ?: return@withTransaction
+            val template = templateDao.get(key)
+            typeDao.rename(key, trimmed)
+            if (template != null && Defaults.isDefaultName(template.name, key, oldType.name)) {
+                templateDao.upsert(template.copy(
+                    name = Defaults.templateName(trimmed), updatedAt = System.currentTimeMillis()
+                ))
+            }
+        }
+    }
+
+    /** Add the requested samples as a separate type. Retrying never resets a card's shipping state. */
+    suspend fun ensureDemoData(): String = db.withTransaction {
+        for (code in DemoData.codes) {
+            codeDao.findByCode(code)?.let { return@withTransaction it.type }
+        }
+        val key = generateTypeKey()
+        typeDao.insertIfMissing(CardTypeEntity(
+            key = key,
+            name = DemoData.TYPE_NAME,
+            sortOrder = (typeDao.maxSortOrder() ?: 0) + 1
+        ))
+        templateDao.insertIfMissing(DemoData.template(key))
+        codeDao.insertAll(DemoData.codes.map { CardCode(code = it, type = key) })
+        key
     }
 
     /**
@@ -118,7 +162,10 @@ class CardRepository(private val db: AppDatabase) {
     }
 
     private suspend fun generateTypeKey(): String {
-        val existing = typeDao.getAll().mapTo(HashSet()) { it.key }
+        val existing = typeDao.getAll().mapTo(HashSet()) { it.key }.apply {
+            addAll(codeDao.getAll().map { it.type })
+            addAll(recordDao.getAll().map { it.type })
+        }
         var i = 1
         while (true) {
             val candidate = "T$i"
@@ -131,11 +178,11 @@ class CardRepository(private val db: AppDatabase) {
 
     suspend fun ensureDefaultTemplates() = ensureDefaultTypes()
 
-    suspend fun saveTemplate(type: String, name: String, content: String, tutorialUrl: String, disclaimer: String) {
+    suspend fun saveTemplate(type: String, name: String, content: String, tutorialUrl: String, disclaimer: String) = db.withTransaction {
         templateDao.upsert(
             CardTemplate(
                 type = type,
-                name = name.trim().ifBlank { CardType.label(type) + " 模板" },
+                name = name.trim().ifBlank { Defaults.templateName(typeDao.get(type)?.name ?: CardType.label(type)) },
                 content = content,
                 tutorialUrl = tutorialUrl.trim(),
                 disclaimer = disclaimer.trim(),
@@ -146,25 +193,34 @@ class CardRepository(private val db: AppDatabase) {
 
     // ---------- 快捷文案 ----------
 
-    suspend fun saveQuickSnippet(id: Long?, title: String, content: String): Long {
+    suspend fun saveQuickSnippet(id: Long?, title: String, content: String, imagesJson: String = "[]"): Long = mediaMutex.withLock {
         val now = System.currentTimeMillis()
         val trimmedTitle = title.trim()
-        return if (id == null || id <= 0L) {
+        val result = if (id == null || id <= 0L) {
             quickDao.insert(
                 QuickSnippet(
                     title = trimmedTitle,
                     content = content,
+                    imagesJson = ImageNames.encode(ImageNames.decode(imagesJson)),
                     createdAt = now,
                     updatedAt = now
                 )
             )
         } else {
-            quickDao.updateContent(id, trimmedTitle, content, now)
+            quickDao.updateContent(id, trimmedTitle, content, now, ImageNames.encode(ImageNames.decode(imagesJson)))
             id
         }
+        cleanImages()
+        result
     }
 
-    suspend fun deleteQuickSnippet(id: Long): Boolean = quickDao.deleteById(id) > 0
+    suspend fun deleteQuickSnippet(id: Long): Boolean = mediaMutex.withLock {
+        val deleted = quickDao.deleteById(id) > 0
+        cleanImages()
+        deleted
+    }
+
+    suspend fun setQuickSnippetPinned(id: Long, pinned: Boolean) = quickDao.setPinned(id, pinned)
 
     // ---------- 导入 / 删除 ----------
 
@@ -194,12 +250,16 @@ class CardRepository(private val db: AppDatabase) {
     suspend fun deliver(type: String, now: Long = System.currentTimeMillis()): DeliverOutcome {
         return try {
             db.withTransaction {
+                recordDao.firstPending(type)?.let { pending ->
+                    return@withTransaction DeliverOutcome.Success(pending, codeDao.count(type, CardStatus.UNUSED))
+                }
                 val template = templateDao.get(type)
                     ?: return@withTransaction DeliverOutcome.NoTemplate
                 val card = codeDao.firstUnused(type)
                     ?: return@withTransaction DeliverOutcome.NoStock
 
                 val rendered = TemplateRenderer.render(template, card.code, now)
+                require(rendered.fullText.contains(card.code)) { "模板必须包含卡密变量 {card_code}，且卡密所在行不能被空变量删除" }
                 val updated = codeDao.markGenerated(card.id, CardStatus.GENERATED, now)
                 if (updated != 1) {
                     // 抛异常触发事务回滚，避免「扣了库存却没记录」
@@ -286,10 +346,10 @@ class CardRepository(private val db: AppDatabase) {
     /**
      * @param replaceExisting true = 清空本机数据后覆盖；false = 合并（保留本机数据，补齐缺失项）
      */
-    suspend fun restoreBackup(data: BackupData, replaceExisting: Boolean): RestoreOutcome {
+    suspend fun restoreBackup(data: BackupData, replaceExisting: Boolean): RestoreOutcome = mediaMutex.withLock {
         if (data.app != BackupJson.APP_ID) throw IllegalArgumentException("不是卡密管家的备份文件")
 
-        return db.withTransaction {
+        val result = db.withTransaction {
             if (replaceExisting) {
                 recordDao.clearAll()
                 codeDao.clearAll()
@@ -349,10 +409,10 @@ class CardRepository(private val db: AppDatabase) {
                     }
                 }
 
-                val existingContents = quickDao.getAll().mapTo(HashSet()) { it.content }
+                val existingContents = quickDao.getAll().mapTo(HashSet()) { Triple(it.title, it.content, it.imagesJson) }
                 var snippetsAdded = 0
                 data.quickSnippets.forEach { backup ->
-                    if (existingContents.add(backup.content)) {
+                    if (existingContents.add(Triple(backup.title, backup.content, backup.imagesJson))) {
                         val inserted = quickDao.insert(backup.copy(id = 0L))
                         if (inserted > 0L) snippetsAdded++
                     }
@@ -366,5 +426,7 @@ class CardRepository(private val db: AppDatabase) {
                 )
             }
         }
+        cleanImages()
+        result
     }
 }

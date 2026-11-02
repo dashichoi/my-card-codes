@@ -24,7 +24,7 @@ sealed interface DeliverOutcome {
 /** 备份文件结构；字段名即 JSON 键，改动需要升 version。 */
 data class BackupData(
     val app: String = "cardmanager",
-    val version: Int = 3,
+    val version: Int = 4,
     val exportedAt: Long,
     val cardCodes: List<CardCode>,
     val templates: List<CardTemplate>,

@@ -22,15 +22,15 @@ object CardTypeDefaults {
     }
 }
 
-/** 卡密状态：待使用 → 已生成（待发货）→ 已发货。 */
+/** 卡密状态：待取出 → 发送中（已预留）→ 已出库。存储值保持兼容。 */
 object CardStatus {
     const val UNUSED = "UNUSED"
     const val GENERATED = "GENERATED"
     const val SHIPPED = "SHIPPED"
 
     fun label(status: String): String = when (status) {
-        UNUSED -> "待使用"
-        GENERATED -> "已生成"
+        UNUSED -> "待取出"
+        GENERATED -> "发送中"
         SHIPPED -> "已发货"
         else -> status
     }

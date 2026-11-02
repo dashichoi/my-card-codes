@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.async
 
 data class QuickUiState(
     val items: List<QuickSnippet> = emptyList(),
@@ -53,14 +54,32 @@ class QuickCopyViewModel(app: Application) : AndroidViewModel(app) {
     fun setQuery(value: String) {
         query.value = value
     }
+    fun cleanImages() { viewModelScope.launch { repository.collectUnusedImages() } }
 
-    suspend fun save(id: Long?, title: String, content: String): Long =
-        repository.saveQuickSnippet(id, title, content)
-
-    fun delete(id: Long) {
+    fun togglePin(snippet: QuickSnippet) {
         viewModelScope.launch {
-            repository.deleteQuickSnippet(id)
-            _events.emit(getApplication<Application>().getString(R.string.quick_deleted))
+            try {
+                repository.setQuickSnippetPinned(snippet.id, !snippet.isPinned)
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) { _events.emit("置顶操作失败，请重试") }
+        }
+    }
+
+    // These writes belong to the ViewModel so closing an editor does not cancel an insert midway.
+    fun save(draft: QuickSnippetDraft, title: String, content: String, imagesJson: String = "[]") = viewModelScope.async {
+        draft.save(title, content, imagesJson, repository::saveQuickSnippet)
+    }
+
+    fun delete(draft: QuickSnippetDraft) {
+        viewModelScope.launch {
+            try {
+                draft.delete { repository.deleteQuickSnippet(it) }
+                _events.emit(getApplication<Application>().getString(R.string.quick_deleted))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _events.emit(getApplication<Application>().getString(R.string.quick_delete_failed))
+            }
         }
     }
 }

@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.cardmanager.CardManagerApp
 import com.example.cardmanager.R
 import com.example.cardmanager.data.CardStatus
+import com.example.cardmanager.data.CardCode
 import com.example.cardmanager.data.CardTemplate
 import com.example.cardmanager.data.CardTypeEntity
 import com.example.cardmanager.data.DeliveryRecord
@@ -22,6 +23,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -38,16 +40,19 @@ data class DeliverUiState(
     val type: String = "",
     val preview: TemplateRenderer.Rendered? = null,
     val currentRecord: DeliveryRecord? = null,
+    val nextCard: CardCode? = null,
     val latestRecord: DeliveryRecord? = null,
     val busy: Boolean = false
 ) {
     val currentStat: TypeStat? get() = types.firstOrNull { it.key == type }
     val unused: Int get() = currentStat?.unused ?: 0
+    val waiting: Int get() = unused + (currentStat?.generated ?: 0)
     val currentTypeName: String get() = currentStat?.name ?: type
 }
 
 sealed interface DeliverEvent {
-    data class Generated(val content: String, val remaining: Int) : DeliverEvent
+    data class Generated(val record: DeliveryRecord, val remaining: Int) : DeliverEvent
+    data class Shipped(val recordId: Long) : DeliverEvent
     data class Copied(val content: String) : DeliverEvent
     data class NoStock(val type: String) : DeliverEvent
     data class Message(val text: String) : DeliverEvent
@@ -60,7 +65,6 @@ class DeliverViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs: AppPrefs = (app as CardManagerApp).prefs
 
     private val requestedType = MutableStateFlow(prefs.selectedType)
-    private val currentRecord = MutableStateFlow<DeliveryRecord?>(null)
     private val busy = MutableStateFlow(false)
 
     private val _events = MutableSharedFlow<DeliverEvent>(extraBufferCapacity = 4)
@@ -80,36 +84,40 @@ class DeliverViewModel(app: Application) : AndroidViewModel(app) {
         val counts: List<TypeStatusCount>,
         val templates: List<CardTemplate>,
         val current: DeliveryRecord?,
+        val next: CardCode?,
+        val latest: DeliveryRecord?,
         val busy: Boolean
     )
 
-    private val baseFlow = combine(
+    // Scope all queue reads to one type so switching types cannot reuse another type's card.
+    private val baseFlow = activeType.flatMapLatest { type -> combine(
         repository.observeTypes(),
-        activeType,
         repository.observeCounts(),
         repository.observeTemplates(),
-        currentRecord,
+        repository.observePendingRecord(type),
+        repository.observeFirstUnused(type),
+        repository.observeLatestRecord(type),
         busy
     ) { values: Array<Any?> ->
         @Suppress("UNCHECKED_CAST")
         Base(
             values[0] as List<CardTypeEntity>,
-            values[1] as String,
-            values[2] as List<TypeStatusCount>,
-            values[3] as List<CardTemplate>,
-            values[4] as DeliveryRecord?,
-            values[5] as Boolean
+            type,
+            values[1] as List<TypeStatusCount>,
+            values[2] as List<CardTemplate>,
+            values[3] as DeliveryRecord?,
+            values[4] as CardCode?,
+            values[5] as DeliveryRecord?,
+            values[6] as Boolean
         )
-    }
+    } }
 
-    private val latestFlow = activeType.flatMapLatest { repository.observeLatestRecord(it) }
-
-    val uiState: StateFlow<DeliverUiState> = combine(baseFlow, latestFlow) { base, latest ->
+    val uiState: StateFlow<DeliverUiState> = baseFlow.map { base ->
         val template = base.templates.firstOrNull { it.type == base.type }
         val current = base.current?.takeIf { it.type == base.type }
-        val preview = template?.let {
-            TemplateRenderer.render(it, current?.code ?: EXAMPLE_CODE)
-        }
+        val preview = current?.let {
+            TemplateRenderer.Rendered(it.content, listOf(TemplateRenderer.Segment(it.content)))
+        } ?: template?.let { TemplateRenderer.render(it, base.next?.code ?: EXAMPLE_CODE) }
         val stats = base.types.map { entity ->
             TypeStat(
                 key = entity.key,
@@ -124,28 +132,27 @@ class DeliverViewModel(app: Application) : AndroidViewModel(app) {
             type = base.type,
             preview = preview,
             currentRecord = current,
-            latestRecord = latest,
+            nextCard = base.next,
+            latestRecord = base.latest,
             busy = base.busy
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DeliverUiState())
 
     fun selectType(type: String) {
         prefs.selectedType = type
-        currentRecord.value = null
         requestedType.value = type
     }
 
     fun generate() {
         if (busy.value) return
+        val type = uiState.value.type
+        if (type.isEmpty()) return
+        busy.value = true
         viewModelScope.launch {
-            val type = uiState.value.type
-            if (type.isEmpty()) return@launch
-            busy.value = true
             try {
                 when (val outcome = repository.deliver(type)) {
                     is DeliverOutcome.Success -> {
-                        currentRecord.value = outcome.record
-                        _events.emit(DeliverEvent.Generated(outcome.record.content, outcome.remaining))
+                        _events.emit(DeliverEvent.Generated(outcome.record, outcome.remaining))
                     }
                     DeliverOutcome.NoStock -> _events.emit(DeliverEvent.NoStock(type))
                     DeliverOutcome.NoTemplate -> _events.emit(
@@ -176,17 +183,20 @@ class DeliverViewModel(app: Application) : AndroidViewModel(app) {
         _events.tryEmit(DeliverEvent.Copied(record.content))
     }
 
-    fun markCurrentShipped() {
-        val record = uiState.value.currentRecord ?: return
+    fun markCurrentShipped(recordId: Long) {
+        if (busy.value) return
+        busy.value = true
         viewModelScope.launch {
-            val ok = repository.markShipped(record.id)
-            if (ok) {
-                currentRecord.value = null
-                _events.emit(
-                    DeliverEvent.Message(
-                        getApplication<Application>().getString(R.string.deliver_marked_shipped)
-                    )
-                )
+            try {
+                val ok = repository.markShipped(recordId)
+                if (ok) _events.emit(DeliverEvent.Shipped(recordId))
+                else _events.emit(DeliverEvent.Message("记录已变化，请刷新后重试"))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _events.emit(DeliverEvent.Message("确认出库失败，请重试"))
+            } finally {
+                busy.value = false
             }
         }
     }

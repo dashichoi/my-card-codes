@@ -89,4 +89,14 @@ class BackupJsonTest {
         assertEquals(CardStatus.UNUSED, decoded.cardCodes.single().status)
         assertTrue(decoded.cardCodes.single().importedAt > 0)
     }
+
+    @Test fun `image only pinned snippets survive backup json`() {
+        val images = ImageNames.encode(listOf("a".repeat(64) + ".png"))
+        val backup = data.copy(quickSnippets = listOf(QuickSnippet(
+            title = "图片", content = "", createdAt = 1, updatedAt = 2, imagesJson = images, isPinned = true
+        )))
+        val snippet = BackupJson.decode(BackupJson.encode(backup)).quickSnippets.single()
+        assertEquals(images, snippet.imagesJson)
+        assertTrue(snippet.isPinned)
+    }
 }

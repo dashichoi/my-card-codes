@@ -59,7 +59,7 @@ class TypeCardView @JvmOverloads constructor(
         binding.badge.text = type
         binding.typeName.text = displayName
         binding.count.text = unused.toString()
-        binding.sub.text = "已生成 $generated · 已发货 $shipped"
+        binding.sub.text = context.getString(R.string.deliver_type_counts, generated, shipped)
         binding.tick.visibility = if (selected) VISIBLE else GONE
 
         val accent = if (isFirst) brand else indigo

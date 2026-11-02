@@ -3,6 +3,7 @@ package com.example.cardmanager.ui.adapter
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.core.view.isVisible
+import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
@@ -12,8 +13,9 @@ import com.example.cardmanager.databinding.ItemQuickSnippetBinding
 import com.example.cardmanager.util.Formatters
 
 class QuickSnippetAdapter(
-    private val onCopy: (QuickSnippet) -> Unit,
-    private val onEdit: (QuickSnippet) -> Unit
+    private val onOpen: (QuickSnippet) -> Unit,
+    private val onEdit: (QuickSnippet) -> Unit,
+    private val onPin: (QuickSnippet) -> Unit
 ) : ListAdapter<QuickSnippet, QuickSnippetAdapter.VH>(Diff) {
 
     class VH(val binding: ItemQuickSnippetBinding) : RecyclerView.ViewHolder(binding.root)
@@ -41,8 +43,14 @@ class QuickSnippetAdapter(
         b.meta.text = b.root.context.getString(
             R.string.quick_updated,
             Formatters.friendlyTime(item.updatedAt)
-        ) + " · " + b.root.context.getString(R.string.quick_tap_to_copy)
-        b.root.setOnClickListener { onCopy(item) }
+        ) + " · " + b.root.context.getString(R.string.quick_item_hint)
+        if (item.imageNames().isNotEmpty()) b.meta.text = "${item.imageNames().size} 张图片 · ${b.meta.text}"
+        if (item.isPinned) b.meta.text = b.root.context.getString(R.string.quick_pinned) + " · " + b.meta.text
+        b.btnPin.contentDescription = b.root.context.getString(if (item.isPinned) R.string.quick_unpin else R.string.quick_pin)
+        b.btnPin.imageTintList = ContextCompat.getColorStateList(b.root.context,
+            if (item.isPinned) R.color.brand else R.color.text_tertiary)
+        b.btnPin.setOnClickListener { onPin(item) }
+        b.root.setOnClickListener { onOpen(item) }
         b.btnEdit.setOnClickListener { onEdit(item) }
     }
 

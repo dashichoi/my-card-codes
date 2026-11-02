@@ -16,6 +16,7 @@ import com.example.cardmanager.data.AppDatabase
 import com.example.cardmanager.data.CardTypeEntity
 import com.example.cardmanager.databinding.ActivityMainBinding
 import com.example.cardmanager.databinding.DialogTypeManagerBinding
+import com.example.cardmanager.databinding.DialogRenameTypeBinding
 import com.example.cardmanager.databinding.ItemTypeManagerBinding
 import com.example.cardmanager.repository.BackupData
 import com.example.cardmanager.ui.DeliverFragment
@@ -25,6 +26,7 @@ import com.example.cardmanager.ui.QuickCopyFragment
 import com.example.cardmanager.ui.TemplateFragment
 import com.example.cardmanager.ui.TypeManagerAdapter
 import com.example.cardmanager.util.BackupJson
+import com.example.cardmanager.util.ImageArchive
 import com.example.cardmanager.util.Formatters
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
@@ -42,9 +44,14 @@ class MainActivity : AppCompatActivity() {
 
     private val fragments = mutableMapOf<Int, Fragment>()
     private var currentTab = R.id.nav_deliver
+    private var backupImagePins = emptyList<String>()
+    private fun releaseBackupImages() {
+        app.imageStore.unpin(backupImagePins)
+        backupImagePins = emptyList()
+    }
 
     private val exportLauncher =
-        registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
             if (uri != null) exportBackup(uri)
         }
 
@@ -183,9 +190,9 @@ class MainActivity : AppCompatActivity() {
                 arrayOf(getString(R.string.backup_export), getString(R.string.backup_restore))
             ) { _, which ->
                 if (which == 0) {
-                    exportLauncher.launch("cardmanager-backup-${Formatters.fileStamp()}.json")
+                    exportLauncher.launch("cardmanager-backup-${Formatters.fileStamp()}.zip")
                 } else {
-                    importLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+                    importLauncher.launch(arrayOf("application/zip", "application/json", "text/plain", "application/octet-stream", "application/x-zip-compressed"))
                 }
             }
             .setNegativeButton(R.string.cancel, null)
@@ -195,12 +202,14 @@ class MainActivity : AppCompatActivity() {
     private fun exportBackup(uri: Uri) {
         lifecycleScope.launch {
             try {
-                val data = withContext(Dispatchers.IO) { repository.exportBackup() }
-                val json = withContext(Dispatchers.Default) { BackupJson.encode(data) }
                 withContext(Dispatchers.IO) {
                     val stream = contentResolver.openOutputStream(uri)
                         ?: throw IllegalStateException("无法写入文件")
-                    stream.use { it.write(json.toByteArray(Charsets.UTF_8)) }
+                    stream.use { output ->
+                        repository.withMediaLock {
+                            ImageArchive.write(repository.exportBackup(), app.imageStore, output)
+                        }
+                    }
                 }
                 showMessage(getString(R.string.backup_exported))
             } catch (e: Exception) {
@@ -212,18 +221,21 @@ class MainActivity : AppCompatActivity() {
     private fun readBackup(uri: Uri) {
         lifecycleScope.launch {
             val data = try {
-                val text = withContext(Dispatchers.IO) {
+                val imported = withContext(Dispatchers.IO) {
                     val stream = contentResolver.openInputStream(uri)
                         ?: throw IllegalStateException("无法读取文件")
-                    stream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                    stream.use { ImageArchive.read(it, app.imageStore) }
                 }
-                withContext(Dispatchers.Default) { BackupJson.decode(text) }
+                releaseBackupImages()
+                backupImagePins = imported.pinned
+                imported.data
             } catch (e: Exception) {
                 showMessage(getString(R.string.backup_file_invalid, e.message ?: "未知错误"))
                 return@launch
             }
 
-            if (data.cardCodes.isEmpty() && data.deliveryRecords.isEmpty() && data.templates.isEmpty()) {
+            if (data.cardCodes.isEmpty() && data.deliveryRecords.isEmpty() && data.templates.isEmpty() && data.quickSnippets.isEmpty()) {
+                releaseBackupImages()
                 showMessage(getString(R.string.backup_empty))
                 return@launch
             }
@@ -244,7 +256,8 @@ class MainActivity : AppCompatActivity() {
             )
             .setPositiveButton(R.string.backup_mode_merge) { _, _ -> performRestore(data, replace = false) }
             .setNegativeButton(R.string.backup_mode_replace) { _, _ -> confirmReplace(data) }
-            .setNeutralButton(R.string.cancel, null)
+            .setNeutralButton(R.string.cancel) { _, _ -> releaseBackupImages() }
+            .setOnCancelListener { releaseBackupImages() }
             .show()
     }
 
@@ -253,7 +266,8 @@ class MainActivity : AppCompatActivity() {
             .setTitle(R.string.backup_replace_confirm_title)
             .setMessage(R.string.backup_replace_confirm_message)
             .setPositiveButton(R.string.confirm) { _, _ -> performRestore(data, replace = true) }
-            .setNegativeButton(R.string.cancel, null)
+            .setNegativeButton(R.string.cancel) { _, _ -> releaseBackupImages() }
+            .setOnCancelListener { releaseBackupImages() }
             .show()
     }
 
@@ -278,8 +292,15 @@ class MainActivity : AppCompatActivity() {
                 recreate()
             } catch (e: Exception) {
                 showMessage(getString(R.string.backup_restore_failed, e.message ?: "未知错误"))
+            } finally {
+                releaseBackupImages()
             }
         }
+    }
+
+    override fun onDestroy() {
+        releaseBackupImages()
+        super.onDestroy()
     }
 
     /** 类型管理：新增 / 改名 / 删除。 */
@@ -319,26 +340,54 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showRenameTypeDialog(entity: CardTypeEntity) {
-        val input = android.widget.EditText(this).apply {
+        val editor = DialogRenameTypeBinding.inflate(layoutInflater)
+        val input = editor.inputName.apply {
             setText(entity.name)
             setSelection(entity.name.length)
-            val pad = (24 * resources.displayMetrics.density).toInt()
-            setPadding(pad, pad / 2, pad, 0)
         }
-        MaterialAlertDialogBuilder(this)
-            .setTitle(getString(R.string.type_manager_rename) + " · " + entity.name)
-            .setView(input)
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.type_manager_rename_title)
+            .setView(editor.root)
             .setNegativeButton(R.string.cancel, null)
-            .setPositiveButton(R.string.save) { _, _ ->
+            .setPositiveButton(R.string.save, null)
+            .create()
+        dialog.setOnShowListener {
+            val save = dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE)
+            save.setOnClickListener {
                 val newName = input.text.toString().trim()
-                if (newName.isEmpty() || newName == entity.name) return@setPositiveButton
+                if (newName.isEmpty()) {
+                    editor.nameLayout.error = getString(R.string.type_manager_empty_name)
+                    return@setOnClickListener
+                }
+                if (newName == entity.name) {
+                    dialog.dismiss()
+                    return@setOnClickListener
+                }
+                save.isEnabled = false
                 lifecycleScope.launch {
-                    repository.renameType(entity.key, newName)
-                    prefs.notifyTypesChanged()
-                    showMessage(getString(R.string.type_manager_renamed))
+                    try {
+                        repository.renameType(entity.key, newName)
+                        prefs.notifyTypesChanged()
+                        dialog.dismiss()
+                        showMessage(getString(R.string.type_manager_renamed))
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        editor.nameLayout.error = getString(R.string.type_manager_rename_failed)
+                        save.isEnabled = true
+                    }
                 }
             }
-            .show()
+            input.setOnEditorActionListener { _, actionId, _ ->
+                if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE) {
+                    save.performClick()
+                    true
+                } else false
+            }
+            input.requestFocus()
+        }
+        dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
+        dialog.show()
     }
 
     private fun confirmDeleteType(entity: CardTypeEntity) {
