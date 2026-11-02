@@ -19,7 +19,7 @@ import com.google.gson.JsonParser
 object BackupJson {
 
     const val APP_ID = "cardmanager"
-    const val VERSION = 4
+    const val VERSION = 5
 
     private val gson: Gson = GsonBuilder()
         .setPrettyPrinting()
@@ -60,7 +60,7 @@ object BackupJson {
             root.arr("deliveryRecords")?.forEach { el -> keys += strOf(el, "type") }
             if (keys.none { it.isNotBlank() }) keys += listOf("A", "B")
             val now = System.currentTimeMillis()
-            keys.filter { it.isNotBlank() }.mapIndexed { i, key -> CardTypeEntity(key, "类型 $key", i, now) }
+            keys.filter { it.isNotBlank() && it != TemplatePolicy.SHARED }.mapIndexed { i, key -> CardTypeEntity(key, "类型 $key", i, now) }
         }
         val knownKeys = types.mapTo(HashSet()) { it.key }
         val fallbackKey = types.firstOrNull()?.key ?: "A"
@@ -95,14 +95,17 @@ object BackupJson {
         val templates = root.arr("templates")?.mapNotNull { el ->
             val o = runCatching { el.asJsonObject }.getOrNull() ?: return@mapNotNull null
             val content = o.str("content")
-            if (content.isBlank()) return@mapNotNull null
+            if (content.isBlank() && o.get("inheritContent")?.asBoolean != true) return@mapNotNull null
             CardTemplate(
-                type = typeOf(el),
+                type = if (o.str("type") == TemplatePolicy.SHARED) TemplatePolicy.SHARED else typeOf(el),
                 name = o.str("name"),
                 content = content,
                 tutorialUrl = o.str("tutorialUrl"),
                 disclaimer = o.str("disclaimer"),
-                updatedAt = o.long("updatedAt").takeIf { it > 0 } ?: System.currentTimeMillis()
+                updatedAt = o.long("updatedAt").takeIf { it > 0 } ?: System.currentTimeMillis(),
+                inheritContent = o.get("inheritContent")?.asBoolean ?: false,
+                inheritTutorial = o.get("inheritTutorial")?.asBoolean ?: false,
+                inheritDisclaimer = o.get("inheritDisclaimer")?.asBoolean ?: false
             )
         }.orEmpty()
 

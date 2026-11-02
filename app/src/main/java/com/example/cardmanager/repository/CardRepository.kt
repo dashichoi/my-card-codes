@@ -21,8 +21,10 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import com.example.cardmanager.util.ImportParser
 import com.example.cardmanager.util.TemplateRenderer
+import com.example.cardmanager.util.TemplatePolicy
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import java.time.Instant
 
 /**
@@ -59,7 +61,13 @@ class CardRepository(private val db: AppDatabase, private val imageStore: ImageS
 
     fun observeTotal(type: String): Flow<Int> = codeDao.observeTotal(type)
 
-    fun observeTemplates(): Flow<List<CardTemplate>> = templateDao.observeAll()
+    fun observeTemplates(): Flow<List<CardTemplate>> = templateDao.observeAll().map { rows ->
+        val shared = rows.firstOrNull { it.type == TemplatePolicy.SHARED }
+        rows.filter { it.type != TemplatePolicy.SHARED }.map { TemplatePolicy.resolve(it, shared) }
+    }
+
+    fun observeTemplateSettings(): Flow<List<CardTemplate>> = templateDao.observeAll()
+    suspend fun rawTemplate(type: String): CardTemplate? = templateDao.get(type)
 
     fun observeRecordCount(): Flow<Int> = recordDao.observeCount()
 
@@ -72,7 +80,9 @@ class CardRepository(private val db: AppDatabase, private val imageStore: ImageS
 
     fun observeAllRecords(): Flow<List<DeliveryRecord>> = recordDao.observeAll()
 
-    suspend fun templateFor(type: String): CardTemplate? = templateDao.get(type)
+    suspend fun templateFor(type: String): CardTemplate? = templateDao.get(type)?.let {
+        TemplatePolicy.resolve(it, templateDao.get(TemplatePolicy.SHARED))
+    }
 
     suspend fun allCodes(): List<String> = codeDao.allCodes()
 
@@ -116,7 +126,10 @@ class CardRepository(private val db: AppDatabase, private val imageStore: ImageS
             sortOrder = (typeDao.maxSortOrder() ?: 0) + 1
         )
         typeDao.insertIfMissing(entity)
-        templateDao.insertIfMissing(Defaults.template(key, entity.name))
+        val follow = templateDao.get(TemplatePolicy.SHARED) != null
+        templateDao.insertIfMissing(Defaults.template(key, entity.name).copy(
+            inheritContent = follow, inheritTutorial = follow, inheritDisclaimer = follow
+        ))
         entity
     }
 
@@ -177,6 +190,44 @@ class CardRepository(private val db: AppDatabase, private val imageStore: ImageS
     // ---------- 模板 ----------
 
     suspend fun ensureDefaultTemplates() = ensureDefaultTypes()
+
+    suspend fun followSharedTemplate(keys: List<String>) = db.withTransaction {
+        val shared = requireNotNull(templateDao.get(TemplatePolicy.SHARED)) { "请先保存通用模板" }
+        validateTemplate(shared)
+        keys.forEach { key ->
+            require(typeDao.get(key) != null) { "类型已删除，请重新选择" }
+            val row = requireNotNull(templateDao.get(key))
+            templateDao.upsert(row.copy(inheritContent = true, inheritTutorial = true,
+                inheritDisclaimer = true, updatedAt = System.currentTimeMillis()))
+        }
+    }
+
+    suspend fun saveTemplateSettings(template: CardTemplate) = db.withTransaction {
+        val shared = templateDao.get(TemplatePolicy.SHARED)
+        require(template.type == TemplatePolicy.SHARED || typeDao.get(template.type) != null) { "类型已删除，请重新选择" }
+        require(template.type == TemplatePolicy.SHARED || shared != null ||
+            !(template.inheritContent || template.inheritTutorial || template.inheritDisclaimer)) { "请先设置通用模板" }
+        val effective = TemplatePolicy.resolve(template, shared)
+        validateTemplate(effective)
+        if (template.type == TemplatePolicy.SHARED) {
+            templateDao.getAll().filter { it.type != TemplatePolicy.SHARED &&
+                (it.inheritContent || it.inheritTutorial || it.inheritDisclaimer) }.forEach {
+                try { validateTemplate(TemplatePolicy.resolve(it, template)) }
+                catch (e: IllegalArgumentException) {
+                    val name = typeDao.get(it.type)?.name ?: it.type
+                    throw IllegalArgumentException("$name 的组合文案无法保留卡密，请调整正文或该类型的单独设置")
+                }
+            }
+        }
+        templateDao.upsert(template.copy(updatedAt = System.currentTimeMillis()))
+    }
+
+    private fun validateTemplate(template: CardTemplate) {
+        require(template.content.isNotBlank()) { "文案内容不能为空" }
+        require(TemplateRenderer.render(template, "PREVIEW-CODE").fullText.contains("PREVIEW-CODE")) {
+            "正文须包含卡密变量，且卡密所在行不能被空变量删除"
+        }
+    }
 
     suspend fun saveTemplate(type: String, name: String, content: String, tutorialUrl: String, disclaimer: String) = db.withTransaction {
         templateDao.upsert(
@@ -253,7 +304,7 @@ class CardRepository(private val db: AppDatabase, private val imageStore: ImageS
                 recordDao.firstPending(type)?.let { pending ->
                     return@withTransaction DeliverOutcome.Success(pending, codeDao.count(type, CardStatus.UNUSED))
                 }
-                val template = templateDao.get(type)
+                val template = templateFor(type)
                     ?: return@withTransaction DeliverOutcome.NoTemplate
                 val card = codeDao.firstUnused(type)
                     ?: return@withTransaction DeliverOutcome.NoStock
@@ -291,7 +342,9 @@ class CardRepository(private val db: AppDatabase, private val imageStore: ImageS
     private fun isPristineDefault(template: CardTemplate): Boolean {
         // 「出厂默认」只按内容判断，跟类型显示名无关——改名不应阻止合并覆盖默认模板
         val probe = Defaults.template(template.type, "")
-        return template.content == probe.content &&
+        return template.type != TemplatePolicy.SHARED &&
+            !template.inheritContent && !template.inheritTutorial && !template.inheritDisclaimer &&
+            template.content == probe.content &&
             template.tutorialUrl == probe.tutorialUrl &&
             template.disclaimer == probe.disclaimer &&
             template.name.endsWith("模板")
@@ -321,7 +374,7 @@ class CardRepository(private val db: AppDatabase, private val imageStore: ImageS
         templateDao.getAll().forEach { derived += it.type }
         recordDao.getAll().forEach { derived += it.type }
         var order = (typeDao.maxSortOrder() ?: 0)
-        derived.filter { it.isNotBlank() && it !in known }.forEach { key ->
+        derived.filter { it.isNotBlank() && it != TemplatePolicy.SHARED && it !in known }.forEach { key ->
             order++
             typeDao.insertIfMissing(CardTypeEntity(key, CardTypeDefaults.name(key), order, now))
             if (templateDao.get(key) == null) {
@@ -399,12 +452,14 @@ class CardRepository(private val db: AppDatabase, private val imageStore: ImageS
                 }
 
                 var templatesAdded = 0
+                val sourceShared = data.templates.firstOrNull { it.type == TemplatePolicy.SHARED }
+                val targetShared = templateDao.get(TemplatePolicy.SHARED) ?: sourceShared
                 data.templates.forEach { backup ->
                     val local = templateDao.get(backup.type)
                     // 本机没有模板、或模板仍是出厂默认时，用备份里的模板覆盖；
                     // 用户已经改过的模板保持不动，避免「合并」把当前配置改回旧版本。
                     if (local == null || isPristineDefault(local)) {
-                        templateDao.upsert(backup)
+                        templateDao.upsert(TemplatePolicy.forMerge(backup, sourceShared, targetShared))
                         templatesAdded++
                     }
                 }

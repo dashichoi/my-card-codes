@@ -45,8 +45,8 @@ android {
         minSdk = 26
         targetSdk = 35
         // 每次发布必须递增，否则无法覆盖安装
-        versionCode = 14
-        versionName = "1.3.4"
+        versionCode = 16
+        versionName = "1.4.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

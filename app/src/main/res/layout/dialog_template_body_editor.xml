@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="@color/surface">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:paddingHorizontal="16dp" android:paddingVertical="8dp" android:gravity="center_vertical">
+        <com.google.android.material.button.MaterialButton android:id="@+id/bodyEditorCancel"
+            style="@style/Widget.Material3.Button.TextButton" android:layout_width="wrap_content"
+            android:layout_height="48dp" android:text="取消" />
+        <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+            android:text="编辑文案" android:gravity="center" android:textSize="19sp"
+            android:textStyle="bold" android:textColor="@color/text_primary" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/bodyEditorDone"
+            style="@style/Widget.Material3.Button.TextButton" android:layout_width="wrap_content"
+            android:layout_height="48dp" android:text="完成编辑" />
+    </LinearLayout>
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:paddingHorizontal="20dp" android:paddingBottom="12dp" android:textSize="13sp"
+        android:textColor="@color/text_secondary" android:text="这里只编辑草稿，完成后还需在模板页保存才生效。" />
+    <androidx.core.widget.NestedScrollView android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:fillViewport="true" android:paddingHorizontal="20dp">
+        <EditText android:id="@+id/bodyEditorInput" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:minHeight="240dp" android:padding="16dp"
+            android:background="@drawable/bg_input" android:textColor="@color/text_primary"
+            android:textColorHint="@color/text_tertiary" android:textSize="16sp" android:gravity="top|start"
+            android:inputType="textMultiLine|textCapSentences" android:importantForAutofill="no"
+            android:hint="输入固定文字，用下方按钮插入自动填入的内容" android:contentDescription="文案草稿" />
+    </androidx.core.widget.NestedScrollView>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="20dp">
+        <com.google.android.material.button.MaterialButton android:id="@+id/bodyEditorInsert"
+            style="@style/Widget.CardManager.Button.Outlined" android:layout_width="match_parent"
+            android:layout_height="52dp" android:text="＋ 插入自动内容" />
+        <TextView android:id="@+id/bodyEditorHelp" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="8dp" android:textSize="12sp"
+            android:accessibilityLiveRegion="polite" android:textColor="@color/text_secondary"
+            android:text="大括号内是自动内容标记：发货时会替换成实际内容，无需手动填写。" />
+    </LinearLayout>
+</LinearLayout>

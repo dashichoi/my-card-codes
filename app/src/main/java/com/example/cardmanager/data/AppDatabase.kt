@@ -15,7 +15,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         QuickSnippet::class,
         CardTypeEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -28,6 +28,13 @@ abstract class AppDatabase : RoomDatabase() {
 
     companion object {
         private const val DB_NAME = "cardmanager.db"
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE card_templates ADD COLUMN inheritContent INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE card_templates ADD COLUMN inheritTutorial INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE card_templates ADD COLUMN inheritDisclaimer INTEGER NOT NULL DEFAULT 0")
+            }
+        }
         val MIGRATION_3_4 = object : Migration(3, 4) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE quick_snippets ADD COLUMN imagesJson TEXT NOT NULL DEFAULT '[]'")
@@ -86,7 +93,7 @@ abstract class AppDatabase : RoomDatabase() {
                 AppDatabase::class.java,
                 DB_NAME
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .build()
                 .also { instance = it }
         }

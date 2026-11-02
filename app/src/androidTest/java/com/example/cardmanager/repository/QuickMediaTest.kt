@@ -178,7 +178,7 @@ class QuickMediaTest {
                 sqlite.version = 3
             }
             val migrated = Room.databaseBuilder(context, AppDatabase::class.java, name)
-                .addMigrations(AppDatabase.MIGRATION_3_4).build()
+                .addMigrations(AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5).build()
             try {
                 val item = migrated.quickSnippetDao().getAll().single()
                 assertEquals("原正文", item.content)

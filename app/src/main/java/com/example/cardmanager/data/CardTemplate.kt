@@ -14,5 +14,8 @@ data class CardTemplate(
     val content: String,
     val tutorialUrl: String,
     val disclaimer: String,
-    val updatedAt: Long
+    val updatedAt: Long,
+    @androidx.room.ColumnInfo(defaultValue = "0") val inheritContent: Boolean = false,
+    @androidx.room.ColumnInfo(defaultValue = "0") val inheritTutorial: Boolean = false,
+    @androidx.room.ColumnInfo(defaultValue = "0") val inheritDisclaimer: Boolean = false
 )
