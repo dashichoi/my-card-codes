@@ -72,7 +72,7 @@ app/src/main/java/com/example/cardmanager/
 │   └── view/                   类型卡、胶囊高亮 Span
 └── util/                       模板渲染、导入解析、时间格式、偏好
 docs/                          设计规范、设计稿、验收记录
-keystore/                      签名密钥与配置（不进 Git，见下方说明）
+keystore/                      共用正式签名包（shared/ 随私有仓库同步）
 ```
 
 ## 构建
@@ -96,34 +96,27 @@ sdk.dir=/path/to/Android/sdk
 
 调试构建用 `./gradlew :app:assembleDebug`；如果本机无法写 `~/.android`，项目会优先使用 `keystore/debug.keystore`（可选，不影响正式包）。
 
-## 签名：两台电脑必须用同一套密钥
+## 签名：所有电脑共用仓库内签名包
 
-签名配置在 `app/build.gradle.kts` 中读取 `keystore/keystore.properties`：
+正式构建固定读取 `keystore/shared/keystore.properties` 与 `keystore/shared/cardmanager-release.jks`。这套签名与本项目发布的 1.3.3 安装包一致，已按用户要求纳入私有仓库同步。
 
-```properties
-storeFile=keystore/cardmanager-release.jks
-storePassword=******
-keyAlias=cardmanager
-keyPassword=******
+新电脑拉取最新代码、配置 Android SDK 和 JDK 17 后，直接构建：
+
+```powershell
+./gradlew.bat :app:assembleRelease
 ```
 
-这两个文件已被 `.gitignore` 排除。**换电脑时，把 `.jks` 和 `keystore.properties` 一起拷贝过去，不要在新电脑上重新创建密钥**，否则新 APK 无法覆盖安装旧版本。
+macOS/Linux 使用 `./gradlew :app:assembleRelease`。无需设置签名环境变量或手动复制密钥；旧的 `CARD_MANAGER_SIGNING_DIR` 及用户目录签名不会参与构建。
 
-详细步骤与备份要求见 [`keystore/README.md`](keystore/README.md)。
+输出：`app/build/outputs/apk/release/app-release.apk`。当前版本 1.3.4，versionCode 14。发布前会核验证书是否匹配 `keystore/release-cert.sha256`，缺少签名包或指纹不一致会阻止构建。
 
-升级发布时的检查清单：
-
-1. `applicationId` 保持 `com.example.cardmanager`。
-2. 使用同一份 `cardmanager-release.jks` 和相同的 Alias/密码。
-3. `versionCode` 递增（当前 3），`versionName` 按需修改。
-4. `./gradlew :app:assembleRelease`，用 `apksigner verify --print-certs` 核对证书指纹。
-5. 手机直接安装新 APK（或 `adb install -r`），库存、模板、历史都会保留。
-
-当前证书 SHA-256：
+证书 SHA-256：
 
 ```
-8bb6a4a112202a0959520c233e9a64fe2380998235dfc9e68121d147fe30a765
+c981cec13fa168caace01bfef7d1bb662aa3b555d3e821c036465c692a033b91
 ```
+
+覆盖安装要求已安装应用使用同一签名；版本名称相同并不能证明签名相同。详细说明见 [`keystore/README.md`](keystore/README.md)。
 
 ## 数据与备份
 

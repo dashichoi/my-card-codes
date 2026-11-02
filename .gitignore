@@ -87,10 +87,12 @@ lint/tmp/
 # Android Profiling
 *.hprof
 
-# 本项目签名与构建缓存（换电脑需手动拷贝 keystore/ 下的密钥与配置）
+# 旧的本机签名文件仍忽略；经授权同步的正式签名包位于 keystore/shared/
 keystore/*.jks
 keystore/*.keystore
 keystore/keystore.properties
+!keystore/shared/cardmanager-release.jks
+!keystore/shared/keystore.properties
 .gradle-home/
 .gradle-local/
 .gradle-native/

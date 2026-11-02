@@ -9,12 +9,10 @@ plugins {
 }
 
 /**
- * 正式签名配置从 keystore/keystore.properties 读取；
- * 该文件与 .jks 都不进 Git（见 .gitignore），换电脑时两样一起拷贝即可。
- * 多电脑共用 CARD_MANAGER_SIGNING_DIR 指定的签名包，缺失时禁止正式构建。
+ * 所有电脑固定使用仓库内 keystore/shared 的正式签名包。
+ * 不读取本机旧环境变量或用户目录，防止不同电脑使用不同证书。
  */
-val sharedSigningDir = providers.environmentVariable("CARD_MANAGER_SIGNING_DIR").orNull
-    ?.let { file(it) } ?: File(System.getProperty("user.home"), ".cardmanager/signing")
+val sharedSigningDir = rootProject.file("keystore/shared")
 val keystorePropertiesFile = File(sharedSigningDir, "keystore.properties")
 val keystoreProperties = Properties().apply {
     if (keystorePropertiesFile.exists()) {
@@ -24,7 +22,7 @@ val keystoreProperties = Properties().apply {
 val hasReleaseSigning = keystorePropertiesFile.exists()
 val verifyReleaseSigning = tasks.register("verifyReleaseSigning") {
     doLast {
-        check(hasReleaseSigning) { "正式签名包缺失，请配置 CARD_MANAGER_SIGNING_DIR 或导入 ~/.cardmanager/signing" }
+        check(hasReleaseSigning) { "仓库签名包缺失，请拉取 keystore/shared 目录后重新构建" }
         val storeFile = File(sharedSigningDir, keystoreProperties.getProperty("storeFile"))
         val store = KeyStore.getInstance(storeFile, keystoreProperties.getProperty("storePassword").toCharArray())
         val cert = store.getCertificate(keystoreProperties.getProperty("keyAlias")) ?: error("签名别名不存在")
@@ -47,8 +45,8 @@ android {
         minSdk = 26
         targetSdk = 35
         // 每次发布必须递增，否则无法覆盖安装
-        versionCode = 13
-        versionName = "1.3.3"
+        versionCode = 14
+        versionName = "1.3.4"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
