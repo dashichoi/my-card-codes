@@ -4,16 +4,13 @@
  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:paddingHorizontal="20dp" android:paddingVertical="8dp">
   <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical">
    <TextView style="@style/TextAppearance.CardManager.Title" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="模板"/>
-   <TextView style="@style/TextAppearance.CardManager.Subtitle" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="统一管理，按需不同"/>
+   <TextView android:id="@+id/templateSaveState" style="@style/TextAppearance.CardManager.Subtitle" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:accessibilityLiveRegion="polite" android:text="统一管理，按需不同"/>
   </LinearLayout>
+  <com.google.android.material.button.MaterialButton android:id="@+id/btnSave" style="@style/Widget.Material3.Button.TextButton" android:layout_width="wrap_content" android:minWidth="72dp" android:layout_height="48dp" android:text="保存" android:visibility="gone"/>
   <ImageButton android:id="@+id/btnMore" android:layout_width="48dp" android:layout_height="48dp" android:background="?attr/selectableItemBackgroundBorderless" android:src="@drawable/ic_more" android:contentDescription="更多选项" app:tint="@color/text_secondary"/>
  </LinearLayout>
  <com.google.android.material.tabs.TabLayout android:id="@+id/templateTabs" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginHorizontal="20dp" android:background="@color/surface" app:tabIndicatorColor="@color/brand" app:tabSelectedTextColor="@color/brand" app:tabTextColor="@color/text_secondary"/>
  <androidx.core.widget.NestedScrollView android:id="@+id/editorScroll" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:clipToPadding="false">
   <LinearLayout android:id="@+id/templateBody" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="20dp"/>
  </androidx.core.widget.NestedScrollView>
- <LinearLayout android:id="@+id/editorActions" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingHorizontal="20dp" android:paddingTop="8dp" android:paddingBottom="12dp">
-  <com.google.android.material.button.MaterialButton android:id="@+id/btnPreview" style="@style/Widget.CardManager.Button.Outlined" android:layout_width="0dp" android:layout_weight="1" android:layout_height="52dp" android:text="效果预览" android:layout_marginEnd="10dp"/>
-  <com.google.android.material.button.MaterialButton android:id="@+id/btnSave" style="@style/Widget.CardManager.Button" android:layout_width="0dp" android:layout_weight="1.5" android:layout_height="52dp" android:text="保存通用模板"/>
- </LinearLayout>
 </LinearLayout>

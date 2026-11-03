@@ -44,6 +44,13 @@ class TemplateBodyEditorTest {
                 assertFalse(sample is EditText)
                 assertFalse(sample.isFocusable || sample.isClickable || sample.isLongClickable)
                 assertEquals("示例 ABCD-1234-EFGH", sample.text.toString())
+                val save = activity.findViewById<View>(R.id.btnSave)
+                assertFalse("Unchanged templates must not offer an active save action", save.isEnabled)
+                val savePosition = IntArray(2)
+                val tabsPosition = IntArray(2)
+                save.getLocationOnScreen(savePosition)
+                activity.findViewById<View>(R.id.templateTabs).getLocationOnScreen(tabsPosition)
+                assertTrue("Save belongs in the header, above template tabs", savePosition[1] < tabsPosition[1])
                 activity.findViewById<View>(R.id.templateBodyEdit).performClick()
             }
             windowWithText("完成编辑")
@@ -54,6 +61,7 @@ class TemplateBodyEditorTest {
                 dialog.requireView().findViewById<View>(R.id.bodyEditorDone).performClick()
             }
             windowWithText("新草稿 ABCD-1234-EFGH")
+            instrumentation.runOnMainSync { assertTrue(activity.findViewById<View>(R.id.btnSave).isEnabled) }
             assertEquals(saved, repo.rawTemplate(TemplatePolicy.SHARED))
         } finally {
             instrumentation.runOnMainSync { activity.finish() }

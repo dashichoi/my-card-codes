@@ -78,7 +78,6 @@ class TemplateFragment : Fragment(R.layout.fragment_template) {
             pendingBodyResult = result
             applyBodyResult()
         }
-        binding.btnPreview.setOnClickListener { preview() }
         binding.btnMore.setOnClickListener { anchor ->
             PopupMenu(requireContext(), anchor).apply {
                 menu.add("类型管理").setOnMenuItemClickListener { (activity as? MainActivity)?.showTypeManagerDialog(); true }
@@ -130,7 +129,8 @@ class TemplateFragment : Fragment(R.layout.fragment_template) {
         if (_binding == null) return
         syncTabs(); fields = emptyList()
         val body = binding.templateBody
-        body.removeAllViews(); binding.editorScroll.scrollTo(0, 0); binding.editorActions.isVisible = false
+        body.removeAllViews(); binding.editorScroll.scrollTo(0, 0); binding.btnSave.isVisible = false
+        binding.templateSaveState.text = "统一管理，按需不同"
         if (typeTab && editing.isEmpty()) { renderTypes(body); return }
         val value = restored ?: rows.firstOrNull { it.type == editing }
         if (value == null && editing == TemplatePolicy.SHARED) {
@@ -165,8 +165,6 @@ class TemplateFragment : Fragment(R.layout.fragment_template) {
         body.addView(fields[0].card)
         body.addView(fields[1].card); body.addView(fields[2].card)
         body.addView(label("预览使用示例卡密，不扣库存。已生成的发货记录保持原文。", 12f, secondary = true))
-        binding.editorActions.isVisible = true
-        binding.btnSave.text = if (common) "保存通用模板" else "保存类型设置"
         applyBodyResult()
         refreshBodyPreview()
     }
@@ -183,6 +181,7 @@ class TemplateFragment : Fragment(R.layout.fragment_template) {
         val value = draft() ?: return
         val sample = TemplateRenderer.render(TemplatePolicy.resolve(value, shared), "ABCD-1234-EFGH").fullText
         fields.firstOrNull()?.showSample(sample)
+        updateSaveState()
     }
     private fun renderTypes(body: LinearLayout) {
         body.addView(label("通用为主，特殊另设", 23f, true))
@@ -331,13 +330,6 @@ class TemplateFragment : Fragment(R.layout.fragment_template) {
             finally { if (_binding != null) setBusy(false) }
         }
     }
-    private fun preview() {
-        val value = draft() ?: return
-        val result = TemplateRenderer.render(TemplatePolicy.resolve(value, shared), "ABCD-1234-EFGH").fullText
-        val text = TextView(requireContext()).apply { this.text = result; textSize = 16f; setPadding(dp(24), dp(12), dp(24), dp(12)); setTextIsSelectable(true) }
-        MaterialAlertDialogBuilder(requireContext()).setTitle("实际发货效果 · 示例卡密")
-            .setView(android.widget.ScrollView(requireContext()).apply { addView(text) }).setPositiveButton("返回编辑", null).show()
-    }
     private fun chooseSource() {
         MaterialAlertDialogBuilder(requireContext()).setTitle("选择通用模板的来源")
             .setItems(types.map { it.name }.toTypedArray()) { _, which ->
@@ -377,7 +369,23 @@ class TemplateFragment : Fragment(R.layout.fragment_template) {
             }.show()
     }
     private fun setBusy(value: Boolean) {
-        busy = value; binding.btnSave.isEnabled = !value; binding.btnPreview.isEnabled = !value
+        busy = value
+        updateSaveState()
+    }
+    private fun updateSaveState() {
+        val ui = _binding ?: return
+        val hasEditor = fields.size == 3 && baseTemplate != null
+        val changed = hasEditor && dirty()
+        ui.btnSave.isVisible = hasEditor
+        ui.btnSave.isEnabled = changed && !busy
+        ui.btnSave.text = if (busy) "保存中" else "保存"
+        ui.btnSave.contentDescription = if (editing == TemplatePolicy.SHARED) "保存通用模板" else "保存类型设置"
+        ui.templateSaveState.text = when {
+            !hasEditor -> "统一管理，按需不同"
+            busy -> "正在保存，请稍候"
+            changed -> "有未保存修改"
+            else -> "已保存 · " + if (editing == TemplatePolicy.SHARED) "通用模板" else "类型设置"
+        }
     }
     private fun dp(value: Int) = (resources.displayMetrics.density * value).toInt()
     private fun color(id: Int) = ContextCompat.getColor(requireContext(), id)

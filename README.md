@@ -3,10 +3,14 @@
 小米 14 上使用的本地卡密管理 App：批量导入 A/B 两种卡密，一键生成发货文案并复制，自动扣减库存，保留发货历史与文案快照。完全离线，不需要联网权限。
 
 - 包名：`com.example.cardmanager`
-- 版本：1.4.1（versionCode 16）
+- 版本：1.4.2（versionCode 17）
 - 最低系统：Android 8.0（minSdk 26）
 - 目标：Android 15（targetSdk 35），已在 400×890dp / Android 15 模拟器上验证；小米 14 真机安装见「已知限制」
 - 安装包：运行 `./gradlew :app:assembleRelease`，产物为 `app/build/outputs/apk/release/app-release.apk`。
+
+### 1.4.2 更新
+
+- 保留页内只读预览，移除底部重复的预览按钮。保存移到页头，只在有修改时可用，页头标明保存状态。
 
 ### 1.4.1 更新
 
