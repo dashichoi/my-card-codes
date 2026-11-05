@@ -78,6 +78,7 @@
 
             <!-- 类型分栏：数量不定，横向滚动，代码动态生成 -->
             <HorizontalScrollView
+                android:id="@+id/typeTabScroll"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:scrollbars="none">

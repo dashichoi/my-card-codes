@@ -65,18 +65,39 @@ class InventoryImportUiTest {
                 val a = IntArray(2); val b = IntArray(2)
                 expiry.getLocationOnScreen(a); input.getLocationOnScreen(b)
                 assertTrue(a[1] < b[1])
-                input.requestFocus()
-                (activity.getSystemService(android.content.Context.INPUT_METHOD_SERVICE)
-                    as android.view.inputmethod.InputMethodManager).showSoftInput(input, 0)
             }
+            // A newly shown dialog may not own window focus at waitForIdleSync.
+            // Use a real touch after focus instead of a best-effort early showSoftInput.
+            var focused = false
+            val position = IntArray(2)
+            val focusUntil = System.currentTimeMillis() + 5_000
+            while (!focused && System.currentTimeMillis() < focusUntil) {
+                i.runOnMainSync {
+                    val dialog = activity.supportFragmentManager.findFragmentByTag("import-qa") as CardImportDialog
+                    focused = dialog.dialog?.window?.decorView?.hasWindowFocus() == true
+                    val input = dialog.requireView().findViewById<EditText>(R.id.input)
+                    input.getLocationOnScreen(position)
+                    position[0] += input.width / 2
+                    position[1] += input.lineHeight
+                }
+                if (!focused) Thread.sleep(100)
+            }
+            assertTrue("Import window must be focused before tapping", focused)
+            val down = android.os.SystemClock.uptimeMillis()
+            i.sendPointerSync(android.view.MotionEvent.obtain(down, down, android.view.MotionEvent.ACTION_DOWN,
+                position[0].toFloat(), position[1].toFloat(), 0))
+            i.sendPointerSync(android.view.MotionEvent.obtain(down, down + 30, android.view.MotionEvent.ACTION_UP,
+                position[0].toFloat(), position[1].toFloat(), 0))
             val until = System.currentTimeMillis() + 5000
             var visible = false
+            var keyboardShown = false
             while (!visible && System.currentTimeMillis() < until) {
                 i.runOnMainSync {
                     val dialog = activity.supportFragmentManager.findFragmentByTag("import-qa") as CardImportDialog
                     val root = dialog.requireView()
                     val insets = androidx.core.view.ViewCompat.getRootWindowInsets(root)
                     if (insets?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) == true) {
+                        keyboardShown = true
                         val visibleArea = android.graphics.Rect()
                         root.getWindowVisibleDisplayFrame(visibleArea)
                         val expiry = root.findViewById<View>(R.id.expiry)
@@ -86,6 +107,7 @@ class InventoryImportUiTest {
                 }
                 if (!visible) Thread.sleep(100)
             }
+            assertTrue("Software keyboard must actually open after tapping the input", keyboardShown)
             assertTrue("Expiry settings must remain visible above the keyboard", visible)
         } finally {
             i.runOnMainSync {

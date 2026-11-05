@@ -14,6 +14,7 @@ import android.widget.PopupMenu
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
+import androidx.core.view.children
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.Lifecycle
@@ -40,6 +41,8 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
     private val binding get() = _binding!!
     private var shippingDialog: AlertDialog? = null
     private var shippingRecordId: Long? = null
+    private var typeScroller: SelectedTypeScroller? = null
+    private var pendingCard: Pair<String, Long>? = null
 
     private val viewModel: DeliverViewModel by lazy {
         ViewModelProvider(this)[DeliverViewModel::class.java]
@@ -47,19 +50,35 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         _binding = FragmentDeliverBinding.bind(view)
+        typeScroller = SelectedTypeScroller(binding.typeCardScroll, binding.typeCardRow)
+        val restored = savedInstanceState
+        if (pendingCard == null && restored?.containsKey("pendingCard") == true) {
+            pendingCard = restored.getString("pendingType")?.let { it to restored.getLong("pendingCard") }
+        }
+        pendingCard?.let { viewModel.selectCard(it.first, it.second) }
+        pendingCard = null
+        childFragmentManager.setFragmentResultListener(CardChoiceDialog.RESULT, viewLifecycleOwner) { _, result ->
+            val type = result.getString("type") ?: return@setFragmentResultListener
+            if (type == viewModel.uiState.value.type && viewModel.uiState.value.currentRecord == null) {
+                viewModel.selectCard(type, result.getLong("card").takeIf { result.containsKey("card") })
+            }
+        }
+        binding.btnChooseCard.setOnClickListener { showCardChoice() }
 
         binding.btnPrimary.setOnClickListener {
             val state = viewModel.uiState.value
             when {
+                state.selectionConflict -> showSelectionConflict(state)
                 state.currentRecord != null -> {
                     viewModel.copyCurrent()
                     showDeliveryDetail(state.currentRecord)
                 }
+                state.selectionUnavailable -> showCardChoice()
                 state.type.isEmpty() -> (activity as? MainActivity)?.showMessage(getString(R.string.type_empty))
                 state.unused <= 0 -> (activity as? MainActivity)?.openInventory(state.type)
                 else -> {
                     binding.root.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                    viewModel.generate()
+                    confirmGenerate(state)
                 }
             }
         }
@@ -88,20 +107,50 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
         shippingDialog?.dismiss()
         super.onDestroyView()
         _binding = null
+        typeScroller = null
+    }
+
+    fun selectCard(type: String, id: Long) {
+        if (_binding == null) pendingCard = type to id else viewModel.selectCard(type, id)
+    }
+
+    override fun onSaveInstanceState(state: Bundle) {
+        pendingCard?.let { state.putString("pendingType", it.first); state.putLong("pendingCard", it.second) }
+        super.onSaveInstanceState(state)
     }
 
     override fun onHiddenChanged(hidden: Boolean) {
         super.onHiddenChanged(hidden)
         if (hidden) shippingDialog?.dismiss()
+        else if (_binding != null) {
+            viewModel.selectType((requireActivity().application as CardManagerApp).prefs.selectedType)
+            binding.typeCardRow.post {
+                if (_binding != null) revealType(true)
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (_binding != null && !isHidden) revealType(true)
+    }
+
+    private fun revealType(force: Boolean = false) {
+        val state = viewModel.uiState.value
+        typeScroller?.reveal(state.type, state.types.map { it.key }, force)
     }
 
     private fun render(state: DeliverUiState) {
         // 类型卡横向滚动，数量动态
         val row = binding.typeCardRow
-        row.removeAllViews()
+        val keys = state.types.map { it.key }
+        val rebuild = row.children.map { it.tag as? String }.toList() != keys
+        if (rebuild) row.removeAllViews()
         val density = resources.displayMetrics.density
         state.types.forEachIndexed { index, stat ->
+            if (rebuild) {
             val card = TypeCardView(requireContext())
+            card.tag = stat.key
             val width = if (state.types.size <= 2) 0 else (148 * density).toInt()
             val params = LinearLayout.LayoutParams(
                 if (width == 0) 0 else width,
@@ -114,12 +163,20 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
             card.bind(stat.key, stat.name, stat.unused, stat.generated, stat.shipped, stat.key == state.type)
             card.setOnClickListener { viewModel.selectType(stat.key) }
             row.addView(card)
+            }
+            (row.getChildAt(index) as TypeCardView).apply {
+                bind(stat.key, stat.name, stat.unused, stat.generated, stat.shipped, stat.key == state.type)
+                isSelected = stat.key == state.type
+            }
         }
+        typeScroller?.reveal(state.type, keys)
 
         val currentName = state.currentTypeName
         binding.sectionLabel.text = getString(R.string.deliver_section, currentName)
 
         val record = state.currentRecord
+        binding.btnChooseCard.text = if (state.selectionConflict) "处理选卡冲突" else if (state.manualSelection && record == null) "更换已选卡密" else "选择卡密"
+        binding.btnChooseCard.isEnabled = !state.busy && (record == null || state.selectionConflict) && state.type.isNotEmpty()
         binding.subtitle.text = if (state.waiting > 0) {
             getString(R.string.deliver_queue_count, state.waiting)
         } else getString(R.string.deliver_subtitle)
@@ -139,6 +196,16 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
                 else -> R.string.deliver_tag_example
             }
         )
+        if (state.selectionConflict) {
+            binding.previewMeta.text = "本次指定未执行，请先处理发送中的卡密"
+            binding.previewTag.text = "选卡冲突"
+        } else if (state.selectionUnavailable) {
+            binding.previewMeta.text = "所选卡密已失效，请重新选择"
+            binding.previewTag.text = "重新选择"
+        } else if (state.manualSelection && record == null) {
+            binding.previewMeta.text = "已手动指定本次发货卡密"
+            binding.previewTag.text = "手动选择"
+        }
         val tagBg = if (record != null) R.color.amber_bg else R.color.brand_container
         val tagFg = if (record != null) R.color.amber_text else R.color.brand_text_muted
         binding.previewTag.backgroundTintList = ContextCompat.getColorStateList(requireContext(), tagBg)
@@ -150,9 +217,17 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
         renderStockNote(state)
 
         when {
+            state.selectionConflict -> {
+                binding.btnPrimary.text = "处理发送中的卡密"
+                binding.btnPrimary.setIconResource(R.drawable.ic_copy)
+            }
             record != null -> {
                 binding.btnPrimary.text = getString(R.string.deliver_copy_again)
                 binding.btnPrimary.setIconResource(R.drawable.ic_copy)
+            }
+            state.selectionUnavailable -> {
+                binding.btnPrimary.text = "重新选择卡密"
+                binding.btnPrimary.setIconResource(R.drawable.ic_plus)
             }
             state.unused <= 0 -> {
                 binding.btnPrimary.text = getString(R.string.deliver_generate_empty, currentName)
@@ -185,6 +260,40 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
             binding.recentTime.text = Formatters.friendlyTime(latest.createdAt)
             StatusStyles.recordStatus(binding.recentStatus, latest.status)
         }
+    }
+
+    private fun showCardChoice() {
+        val state = viewModel.uiState.value
+        if (state.selectionConflict) { showSelectionConflict(state); return }
+        if (state.currentRecord != null) {
+            (activity as? MainActivity)?.showMessage("请先处理当前发送中的卡密")
+            return
+        }
+        if (state.type.isBlank() || state.busy || childFragmentManager.findFragmentByTag("card-choice") != null) return
+        CardChoiceDialog.newInstance(state.type, state.currentTypeName,
+            state.nextCard?.id.takeIf { state.manualSelection }).show(childFragmentManager, "card-choice")
+    }
+
+    private fun showSelectionConflict(state: DeliverUiState) {
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle("本次指定卡密未执行")
+            .setMessage("当前类型已有另一张卡密发送中：${state.currentRecord?.code ?: "请检查库存"}。\n不会复制或自动切换到你刚指定的卡密，请先处理现有发货。")
+            .setNegativeButton("取消本次指定") { _, _ -> viewModel.selectCard(state.type, null) }
+            .setPositiveButton("查看发送中") { _, _ ->
+                viewModel.selectCard(state.type, null)
+                state.currentRecord?.let { showDeliveryDetail(it) }
+            }
+            .setOnCancelListener { viewModel.selectCard(state.type, null) }
+            .show()
+    }
+
+    private fun confirmGenerate(state: DeliverUiState) {
+        val card = state.nextCard ?: return
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle("确认使用这张卡密发货？")
+            .setMessage("类型：${state.currentTypeName}\n卡密：${card.code}\n确认后生成文案并复制，该卡密将进入发送中。")
+            .setNegativeButton("取消", null)
+            .setPositiveButton("确认发货") { _, _ -> viewModel.generate(state.type, card.id) }.show()
     }
 
     private fun renderStockNote(state: DeliverUiState, now: Long = System.currentTimeMillis()) {

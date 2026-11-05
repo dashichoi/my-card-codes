@@ -159,6 +159,13 @@ class MainActivity : AppCompatActivity() {
         selectTab(R.id.nav_inventory)
     }
 
+    fun openDelivery(type: String, cardId: Long) {
+        prefs.selectedType = type
+        val fragment = fragments.getOrPut(R.id.nav_deliver) { DeliverFragment() } as DeliverFragment
+        fragment.selectCard(type, cardId)
+        selectTab(R.id.nav_deliver)
+    }
+
     fun openTemplate(type: String) {
         prefs.selectedType = type
         selectTab(R.id.nav_template)

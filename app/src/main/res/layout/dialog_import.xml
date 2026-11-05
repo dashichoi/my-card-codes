@@ -9,8 +9,10 @@
  </LinearLayout>
  <com.google.android.material.button.MaterialButton android:id="@+id/expiry" style="@style/Widget.CardManager.Button.Outlined" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="52dp" android:layout_marginHorizontal="20dp" android:layout_marginTop="8dp" android:text="到期时间：不设置"/>
  <TextView android:id="@+id/importHint" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingHorizontal="20dp" android:paddingVertical="8dp" android:text="@string/import_hint" android:textColor="@color/text_secondary" android:textSize="12sp"/>
- <androidx.core.widget.NestedScrollView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:fillViewport="true" android:paddingHorizontal="20dp">
-  <EditText android:id="@+id/input" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="100dp" android:background="@drawable/bg_input" android:gravity="top|start" android:hint="@string/import_edit_hint" android:importantForAutofill="no" android:inputType="textMultiLine|textNoSuggestions" android:padding="12dp" android:textColor="@color/text_primary" android:textColorHint="@color/text_tertiary" android:textSize="15sp"/>
+ <androidx.core.widget.NestedScrollView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:fillViewport="false" android:paddingHorizontal="20dp">
+  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+   <EditText android:id="@+id/input" android:layout_width="match_parent" android:layout_height="wrap_content" android:lines="5" android:scrollbars="vertical" android:overScrollMode="ifContentScrolls" android:background="@drawable/bg_input" android:gravity="top|start" android:hint="@string/import_edit_hint" android:importantForAutofill="no" android:inputType="textMultiLine|textNoSuggestions" android:padding="12dp" android:textColor="@color/text_primary" android:textColorHint="@color/text_tertiary" android:textSize="15sp"/>
+   <TextView android:id="@+id/counter" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingVertical="12dp" android:accessibilityLiveRegion="polite" android:textColor="@color/text_secondary" android:textSize="12sp"/>
+  </LinearLayout>
  </androidx.core.widget.NestedScrollView>
- <TextView android:id="@+id/counter" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingHorizontal="20dp" android:paddingVertical="12dp" android:accessibilityLiveRegion="polite" android:textColor="@color/text_secondary" android:textSize="12sp"/>
 </LinearLayout>

@@ -69,10 +69,13 @@ class CardRepository(private val db: AppDatabase, private val imageStore: ImageS
         counts.firstOrNull { it.type == type && it.status == CardStatus.UNUSED }?.count ?: 0
     }.distinctUntilChanged()
 
-    fun observeFirstUnused(type: String): Flow<CardCode?> =
+    fun observeAvailableCodes(type: String): Flow<List<CardCode>> =
         combine(codeDao.observeUnusedCandidates(type), CardExpiry.clock()) { cards, now ->
-            cards.firstOrNull { !CardExpiry.isExpired(it.expiresAt, now) }
+            cards.filter { !CardExpiry.isExpired(it.expiresAt, now) }
         }.distinctUntilChanged()
+
+    fun observeFirstUnused(type: String): Flow<CardCode?> =
+        observeAvailableCodes(type).map { it.firstOrNull() }.distinctUntilChanged()
 
     fun observeTotal(type: String): Flow<Int> = codeDao.observeTotal(type)
 
@@ -360,16 +363,26 @@ class CardRepository(private val db: AppDatabase, private val imageStore: ImageS
 
     // ---------- 发货 ----------
 
-    suspend fun deliver(type: String, now: Long? = null): DeliverOutcome {
+    suspend fun deliver(type: String, now: Long? = null, cardId: Long? = null): DeliverOutcome {
         return try {
             db.withTransaction {
                 val pickedAt = now ?: System.currentTimeMillis()
                 recordDao.firstPending(type)?.let { pending ->
+                    require(cardId == null || cardId == pending.cardCodeId) {
+                        "当前类型已有发送中的卡密，请先将其标记已发货，再取出所选卡密"
+                    }
                     return@withTransaction DeliverOutcome.Success(pending, codeDao.countAvailable(type, pickedAt))
+                }
+                val requestedCard = cardId?.let { id ->
+                    val selected = codeDao.findById(id)
+                    require(selected != null && selected.type == type) { "所选卡密已删除或不属于当前类型，请重新选择" }
+                    require(selected.status == CardStatus.UNUSED) { "所选卡密状态已变化，请重新选择" }
+                    require(!CardExpiry.isExpired(selected.expiresAt, pickedAt)) { "所选卡密已到期，请重新选择" }
+                    selected
                 }
                 val template = templateFor(type)
                     ?: return@withTransaction DeliverOutcome.NoTemplate
-                val card = codeDao.firstUnused(type, pickedAt)
+                val card = requestedCard ?: codeDao.firstUnused(type, pickedAt)
                     ?: return@withTransaction DeliverOutcome.NoStock
 
                 val rendered = TemplateRenderer.render(template, card.code, pickedAt)
@@ -422,6 +435,21 @@ class CardRepository(private val db: AppDatabase, private val imageStore: ImageS
             codeDao.markShipped(record.cardCodeId, now)
             true
         }
+    }
+
+    /** Complete an existing sending card; never create or replace its delivery snapshot. */
+    suspend fun markCardShipped(cardId: Long): Boolean = db.withTransaction {
+        val card = codeDao.findById(cardId) ?: return@withTransaction false
+        if (card.status != CardStatus.GENERATED) return@withTransaction false
+        val record = recordDao.findByCardId(cardId) ?: return@withTransaction false
+        if (record.status != DeliveryStatus.PENDING || record.type != card.type || record.code != card.code) {
+            return@withTransaction false
+        }
+        // Expiry only limits taking UNUSED stock, not completing a card already being sent.
+        val now = System.currentTimeMillis()
+        check(recordDao.markShipped(record.id, now) == 1) { "发货记录状态已变化，请重试" }
+        check(codeDao.markShipped(cardId, now) == 1) { "卡密状态已变化，请重试" }
+        true
     }
 
     /**

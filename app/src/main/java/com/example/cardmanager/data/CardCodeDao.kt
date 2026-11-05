@@ -18,6 +18,9 @@ interface CardCodeDao {
     @Query("SELECT * FROM card_codes WHERE code = :code LIMIT 1")
     suspend fun findByCode(code: String): CardCode?
 
+    @Query("SELECT * FROM card_codes WHERE id = :id LIMIT 1")
+    suspend fun findById(id: Long): CardCode?
+
     @Query("SELECT code FROM card_codes")
     suspend fun allCodes(): List<String>
 

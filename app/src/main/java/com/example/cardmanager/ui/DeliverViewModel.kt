@@ -2,6 +2,7 @@ package com.example.cardmanager.ui
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.example.cardmanager.CardManagerApp
 import com.example.cardmanager.R
@@ -42,7 +43,10 @@ data class DeliverUiState(
     val currentRecord: DeliveryRecord? = null,
     val nextCard: CardCode? = null,
     val latestRecord: DeliveryRecord? = null,
-    val busy: Boolean = false
+    val busy: Boolean = false,
+    val manualSelection: Boolean = false,
+    val selectionUnavailable: Boolean = false,
+    val selectionConflict: Boolean = false
 ) {
     val currentStat: TypeStat? get() = types.firstOrNull { it.key == type }
     val unused: Int get() = currentStat?.unused ?: 0
@@ -59,13 +63,24 @@ sealed interface DeliverEvent {
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class DeliverViewModel(app: Application) : AndroidViewModel(app) {
+class DeliverViewModel(app: Application, private val saved: SavedStateHandle) : AndroidViewModel(app) {
 
     private val repository: CardRepository = (app as CardManagerApp).repository
     private val prefs: AppPrefs = (app as CardManagerApp).prefs
 
     private val requestedType = MutableStateFlow(prefs.selectedType)
     private val busy = MutableStateFlow(false)
+    private var selectionRejected: Boolean = saved["selectionRejected"] ?: false
+    private val selectedRequest = MutableStateFlow<Pair<String, Long>?>(
+        saved.get<Long>("chosenCard")?.let { id -> saved.get<String>("chosenType")?.let { it to id } }
+    )
+    private fun rememberSelection(value: Pair<String, Long>?) {
+        selectionRejected = false
+        saved["selectionRejected"] = false
+        selectedRequest.value = value
+        saved["chosenCard"] = value?.second
+        saved["chosenType"] = value?.first
+    }
 
     private val _events = MutableSharedFlow<DeliverEvent>(extraBufferCapacity = 4)
     val events = _events.asSharedFlow()
@@ -84,9 +99,10 @@ class DeliverViewModel(app: Application) : AndroidViewModel(app) {
         val counts: List<TypeStatusCount>,
         val templates: List<CardTemplate>,
         val current: DeliveryRecord?,
-        val next: CardCode?,
+        val candidates: List<CardCode>,
         val latest: DeliveryRecord?,
-        val busy: Boolean
+        val busy: Boolean,
+        val selection: Pair<String, Long>?
     )
 
     // Scope all queue reads to one type so switching types cannot reuse another type's card.
@@ -95,9 +111,10 @@ class DeliverViewModel(app: Application) : AndroidViewModel(app) {
         repository.observeCounts(),
         repository.observeTemplates(),
         repository.observePendingRecord(type),
-        repository.observeFirstUnused(type),
+        repository.observeAvailableCodes(type),
         repository.observeLatestRecord(type),
-        busy
+        busy,
+        selectedRequest
     ) { values: Array<Any?> ->
         @Suppress("UNCHECKED_CAST")
         Base(
@@ -106,18 +123,28 @@ class DeliverViewModel(app: Application) : AndroidViewModel(app) {
             values[1] as List<TypeStatusCount>,
             values[2] as List<CardTemplate>,
             values[3] as DeliveryRecord?,
-            values[4] as CardCode?,
+            values[4] as List<CardCode>,
             values[5] as DeliveryRecord?,
-            values[6] as Boolean
+            values[6] as Boolean,
+            values[7] as Pair<String, Long>?
         )
     } }
 
     val uiState: StateFlow<DeliverUiState> = baseFlow.map { base ->
         val template = base.templates.firstOrNull { it.type == base.type }
         val current = base.current?.takeIf { it.type == base.type }
-        val preview = current?.let {
+        val requested = base.selection?.takeIf { it.first == base.type }
+        if (requested != null && current != null && requested.second != current.cardCodeId) {
+            selectionRejected = true
+            saved["selectionRejected"] = true
+        }
+        val conflict = requested != null && selectionRejected
+        val next = if (conflict) null else if (requested == null) base.candidates.firstOrNull()
+            else base.candidates.firstOrNull { it.id == requested.second }
+        val unavailable = current == null && requested != null && next == null
+        val preview = if (conflict) TemplateRenderer.Rendered("本次指定未执行，请先处理发送中的卡密", emptyList()) else current?.let {
             TemplateRenderer.Rendered(it.content, listOf(TemplateRenderer.Segment(it.content)))
-        } ?: template?.let { TemplateRenderer.render(it, base.next?.code ?: EXAMPLE_CODE) }
+        } ?: template?.let { TemplateRenderer.render(it, next?.code ?: EXAMPLE_CODE) }
         val stats = base.types.map { entity ->
             TypeStat(
                 key = entity.key,
@@ -132,26 +159,40 @@ class DeliverViewModel(app: Application) : AndroidViewModel(app) {
             type = base.type,
             preview = preview,
             currentRecord = current,
-            nextCard = base.next,
+            nextCard = next,
             latestRecord = base.latest,
-            busy = base.busy
+            busy = base.busy,
+            manualSelection = requested != null,
+            selectionUnavailable = unavailable,
+            selectionConflict = conflict
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DeliverUiState())
 
     fun selectType(type: String) {
+        if (requestedType.value != type) rememberSelection(null)
         prefs.selectedType = type
         requestedType.value = type
     }
 
-    fun generate() {
+    fun selectCard(type: String, id: Long?) {
+        selectType(type)
+        rememberSelection(id?.let { type to it })
+    }
+
+    fun generate(expectedType: String, expectedCardId: Long) {
         if (busy.value) return
-        val type = uiState.value.type
-        if (type.isEmpty()) return
+        val state = uiState.value
+        val type = state.type
+        if (type != expectedType || state.nextCard?.id != expectedCardId || state.selectionUnavailable || state.selectionConflict) {
+            _events.tryEmit(DeliverEvent.Message("所选卡密已变化，请重新确认"))
+            return
+        }
         busy.value = true
         viewModelScope.launch {
             try {
-                when (val outcome = repository.deliver(type)) {
+                when (val outcome = repository.deliver(type, cardId = expectedCardId)) {
                     is DeliverOutcome.Success -> {
+                        rememberSelection(null)
                         _events.emit(DeliverEvent.Generated(outcome.record, outcome.remaining))
                     }
                     DeliverOutcome.NoStock -> _events.emit(DeliverEvent.NoStock(type))

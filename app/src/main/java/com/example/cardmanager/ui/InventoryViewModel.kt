@@ -115,6 +115,20 @@ class InventoryViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private var markingShipped = false
+    fun markCardShipped(id: Long) {
+        if (markingShipped) return
+        markingShipped = true
+        viewModelScope.launch {
+            try {
+                val done = repository.markCardShipped(id)
+                _events.emit(InventoryEvent.Message(if (done) "已标记发货" else "卡密状态已变化，未修改"))
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { _events.emit(InventoryEvent.Message("标记失败，请重试")) }
+            finally { markingShipped = false }
+        }
+    }
+
     fun deleteCode(id: Long) {
         viewModelScope.launch {
             repository.deleteCode(id)

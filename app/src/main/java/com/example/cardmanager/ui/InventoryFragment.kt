@@ -8,6 +8,7 @@ import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
+import androidx.core.view.children
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.Lifecycle
@@ -37,6 +38,7 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
     }
 
     private lateinit var adapter: CardCodeAdapter
+    private var typeScroller: SelectedTypeScroller? = null
 
     private val openTxtLauncher =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -68,6 +70,7 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         _binding = FragmentInventoryBinding.bind(view)
+        typeScroller = SelectedTypeScroller(binding.typeTabScroll, binding.typeTabRow)
 
         adapter = CardCodeAdapter(
             onClick = ::copyCode,
@@ -108,6 +111,25 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
         super.onDestroyView()
         binding.list.adapter = null
         _binding = null
+        typeScroller = null
+    }
+
+    override fun onHiddenChanged(hidden: Boolean) {
+        super.onHiddenChanged(hidden)
+        if (!hidden && _binding != null) {
+            viewModel.selectType((requireActivity().application as CardManagerApp).prefs.selectedType)
+            binding.typeTabRow.post { if (_binding != null) revealType(true) }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (_binding != null && !isHidden) revealType(true)
+    }
+
+    private fun revealType(force: Boolean = false) {
+        val state = viewModel.uiState.value
+        typeScroller?.reveal(state.type, state.types.map { it.key }, force)
     }
 
     fun selectType(type: String) {
@@ -117,12 +139,15 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
     private fun render(state: InventoryUiState) {
         // 类型 tab 横向滚动，数量动态
         val row = binding.typeTabRow
-        row.removeAllViews()
+        val keys = state.types.map { it.key }
+        val rebuild = row.children.map { it.tag as? String }.toList() != keys
+        if (rebuild) row.removeAllViews()
         val density = resources.displayMetrics.density
         val context = requireContext()
-        state.types.forEach { entity ->
+        if (rebuild) state.types.forEach { entity ->
             val tab = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
+                tag = entity.key
                 gravity = android.view.Gravity.CENTER
                 setPadding((16 * density).toInt(), (8 * density).toInt(), (16 * density).toInt(), 0)
                 val tv = android.util.TypedValue()
@@ -168,6 +193,25 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
             tab.addView(indicator)
             row.addView(tab)
         }
+
+        state.types.forEachIndexed { index, entity ->
+            val tab = row.getChildAt(index) as LinearLayout
+            val titleRow = tab.getChildAt(0) as LinearLayout
+            val selected = entity.key == state.type
+            tab.isSelected = selected
+            (titleRow.getChildAt(0) as TextView).apply {
+                text = entity.name
+                setTextColor(ContextCompat.getColor(context,
+                    if (selected) R.color.text_primary else R.color.text_secondary))
+            }
+            (titleRow.getChildAt(1) as TextView).apply {
+                text = state.total(entity.key).toString()
+                setTextColor(ContextCompat.getColor(context,
+                    if (selected) R.color.brand_text_muted else R.color.text_secondary))
+            }
+            tab.getChildAt(1).isVisible = selected
+        }
+        typeScroller?.reveal(state.type, keys)
 
         binding.statUnused.statNumber.text = state.count(state.type, CardStatus.UNUSED).toString()
         binding.statGenerated.statNumber.text = state.count(state.type, CardStatus.GENERATED).toString()
@@ -219,11 +263,21 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
     private fun showCodeMenu(card: CardCode, anchor: View) {
         PopupMenu(requireContext(), anchor).apply {
             menu.add(0, MENU_COPY, 0, R.string.copy)
+            if (card.status == CardStatus.UNUSED && !CardExpiry.isExpired(card.expiresAt)) {
+                menu.add(0, MENU_USE_CARD, 1, "用这张发货")
+            }
+            if (card.status == CardStatus.GENERATED) menu.add(0, MENU_MARK_SHIPPED, 1, "标记已发货")
             menu.add(0, MENU_EXPIRY, 1, "设置有效期")
             menu.add(0, MENU_DELETE, 2, R.string.delete)
             setOnMenuItemClickListener { item ->
                 when (item.itemId) {
                     MENU_COPY -> copyCode(card)
+                    MENU_USE_CARD -> (activity as? MainActivity)?.openDelivery(card.type, card.id)
+                    MENU_MARK_SHIPPED -> MaterialAlertDialogBuilder(requireContext())
+                        .setTitle("确认这张卡密已发货？")
+                        .setMessage("卡密：${card.code}\n请确认已经发送给客户。本操作更新现有发货记录，不会再取一张卡。")
+                        .setNegativeButton("取消", null)
+                        .setPositiveButton("确认已发货") { _, _ -> viewModel.markCardShipped(card.id) }.show()
                     MENU_EXPIRY -> chooseExpiry(card.expiresAt) { viewModel.updateExpiry(card.id, it) }
                     MENU_DELETE -> confirmDelete(card)
                 }
@@ -323,5 +377,7 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
         const val MENU_CLEAR_UNUSED = 4
         const val MENU_EXPIRY = 5
         const val MENU_BULK = 6
+        const val MENU_USE_CARD = 7
+        const val MENU_MARK_SHIPPED = 8
     }
 }

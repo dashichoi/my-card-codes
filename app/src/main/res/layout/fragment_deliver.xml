@@ -68,6 +68,7 @@
 
             <!-- 类型卡：数量不定，横向滚动，代码动态生成 -->
             <HorizontalScrollView
+                android:id="@+id/typeCardScroll"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:fillViewport="true"
@@ -132,6 +133,15 @@
                         app:tint="@color/brand" />
                 </LinearLayout>
             </LinearLayout>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnChooseCard"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="end"
+                android:minHeight="48dp"
+                android:text="选择卡密" />
 
             <!-- 文案预览 -->
             <com.google.android.material.card.MaterialCardView
