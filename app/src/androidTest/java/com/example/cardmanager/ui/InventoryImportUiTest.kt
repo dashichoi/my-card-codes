@@ -13,6 +13,41 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class InventoryImportUiTest {
+    @Test fun inlineDatesShowRecognitionAndMalformedLineDisablesImport() {
+        val i = InstrumentationRegistry.getInstrumentation()
+        val activity = i.startActivitySync(Intent(i.targetContext, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
+        val date = com.example.cardmanager.util.ExpiryText.format(System.currentTimeMillis() + 3_600_000)
+        try {
+            i.runOnMainSync {
+                CardImportDialog.newInstance("A", "类型 A", null).showNow(activity.supportFragmentManager, "import-inline")
+                val root = activity.supportFragmentManager.findFragmentByTag("import-inline")!!.requireView()
+                root.findViewById<EditText>(R.id.input).setText("QA-PARSER-UI-A----$date\nQA-PARSER-UI-B----$date")
+            }
+            var ready = false
+            repeat(50) {
+                i.runOnMainSync {
+                    val root = activity.supportFragmentManager.findFragmentByTag("import-inline")!!.requireView()
+                    ready = root.findViewById<View>(R.id.importConfirm).isEnabled
+                }
+                if (!ready) Thread.sleep(100)
+            }
+            assertTrue(ready)
+            i.runOnMainSync {
+                val root = activity.supportFragmentManager.findFragmentByTag("import-inline")!!.requireView()
+                assertTrue(root.findViewById<android.widget.TextView>(R.id.counter).text.toString().contains("2 张卡密各自的到期时间"))
+                root.findViewById<EditText>(R.id.input).setText("QA-PARSER-UI-A----$date\nQA-PARSER-UI-B----wrong")
+                assertFalse(root.findViewById<View>(R.id.importConfirm).isEnabled)
+                assertTrue(root.findViewById<android.widget.TextView>(R.id.counter).text.toString().contains("第 2 行"))
+            }
+        } finally {
+            i.runOnMainSync {
+                (activity.supportFragmentManager.findFragmentByTag("import-inline") as? CardImportDialog)?.dismissNow()
+                activity.finish()
+            }
+        }
+    }
+
     @Test fun expiryRemainsAboveInputAndVisibleWithKeyboard() {
         val i = InstrumentationRegistry.getInstrumentation()
         val activity = i.startActivitySync(Intent(i.targetContext, MainActivity::class.java)

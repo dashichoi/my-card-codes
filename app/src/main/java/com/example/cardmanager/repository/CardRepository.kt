@@ -291,13 +291,18 @@ class CardRepository(private val db: AppDatabase, private val imageStore: ImageS
     // ---------- 导入 / 删除 ----------
 
     suspend fun importCodes(type: String, raw: String, expiresAt: Long? = null): ImportOutcome {
-        require(!CardExpiry.isExpired(expiresAt)) { "到期时间必须晚于现在" }
-        val parsed = ImportParser.parse(raw)
+        val parsed = ImportParser.parse(raw, expiresAt)
         if (parsed.codes.isEmpty()) {
             return ImportOutcome(0, 0, parsed.totalLines, parsed.blankLines)
         }
         return db.withTransaction {
-            val rowIds = codeDao.insertAll(parsed.codes.map { CardCode(code = it, type = type, expiresAt = expiresAt) })
+            val now = System.currentTimeMillis()
+            parsed.entries.firstOrNull { CardExpiry.isExpired(it.expiresAt, now) }?.let {
+                throw IllegalArgumentException("第 ${it.lineNumber} 行：到期时间必须晚于现在，整批未导入")
+            }
+            val rowIds = codeDao.insertAll(parsed.entries.map {
+                CardCode(code = it.code, type = type, expiresAt = it.expiresAt)
+            })
             val added = rowIds.count { it != -1L }
             ImportOutcome(
                 added = added,

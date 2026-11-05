@@ -34,7 +34,8 @@ class CardImportDialog : InventoryFullscreenDialog() {
         ui.title.text = "导入 · ${requireArguments().getString("name")}"
         val file = requireArguments().getString("file")
         ui.input.isVisible = file == null
-        if (file != null) ui.importHint.text = "TXT 文件已读取，请设置到期时间后确认导入。"
+        ui.importHint.text = (if (file != null) "TXT 文件已读取。" else "") +
+            "每行一张，可写：卡密----2026/12/5 13:29:05。行内时间优先；无行内时间时使用上方默认设置。"
         ui.input.isSaveEnabled = false
         ui.input.filters = arrayOf(android.text.InputFilter { source, start, end, dest, dstart, dend ->
             if (dest.length - (dend - dstart) + end - start > MAX_CHARS) {
@@ -61,20 +62,29 @@ class CardImportDialog : InventoryFullscreenDialog() {
     private fun raw() = requireArguments().getString("file") ?: ui.input.text.toString()
     private fun update() {
         val b = _binding ?: return
-        val parsed = ImportParser.parse(raw())
-        val added = existing?.let { known -> parsed.codes.count { it !in known } } ?: 0
-        b.counter.text = if (existing == null) "正在读取库存…" else
-            "共 ${parsed.totalLines} 条 · 新增 $added 条 · 重复 ${parsed.totalLines - added} 条"
-        b.importConfirm.text = if (busy) "导入中" else "导入 $added 张"
-        b.importConfirm.isEnabled = !busy && existing != null && added > 0
         b.importCancel.isEnabled = !busy; b.expiry.isEnabled = !busy; b.input.isEnabled = !busy
-        b.expiry.text = expiresAt?.let { "到期时间：${ExpiryText.format(it)}" } ?: "到期时间：不设置"
+        b.expiry.text = expiresAt?.let { "默认到期：${ExpiryText.format(it)}（行内时间优先）" }
+            ?: "默认到期：不设置（行内时间优先）"
+        val parsed = try { ImportParser.parse(raw(), expiresAt) }
+        catch (e: IllegalArgumentException) {
+            b.counter.text = e.message
+            b.importConfirm.text = "导入"; b.importConfirm.isEnabled = false
+            return
+        }
+        val added = existing?.let { known -> parsed.codes.count { it !in known } } ?: 0
+        val expired = parsed.entries.firstOrNull { CardExpiry.isExpired(it.expiresAt) }
+        val perLine = parsed.entries.count { it.hasInlineExpiry }
+        b.counter.text = when {
+            expired != null -> "第 ${expired.lineNumber} 行：到期时间已过，请修改后导入"
+            existing == null -> "正在读取库存…"
+            else -> "共 ${parsed.totalLines} 条 · 新增 $added 条 · 重复 ${parsed.totalLines - added} 条" +
+                if (perLine > 0) "\n已识别 $perLine 张卡密各自的到期时间" else ""
+        }
+        b.importConfirm.text = if (busy) "导入中" else "导入 $added 张"
+        b.importConfirm.isEnabled = !busy && existing != null && added > 0 && expired == null
     }
     private fun importCards() {
         if (busy) return
-        if (CardExpiry.isExpired(expiresAt)) {
-            ui.counter.text = "到期时间已过，请重新设置"; return
-        }
         val value = raw()
         busy = true; update()
         viewLifecycleOwner.lifecycleScope.launch {
