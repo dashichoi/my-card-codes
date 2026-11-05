@@ -8,6 +8,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import com.example.cardmanager.R
 import com.example.cardmanager.util.CardExpiry
+import com.example.cardmanager.util.ExpiryText
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.example.cardmanager.data.CardCode
@@ -75,7 +76,7 @@ class CardCodeAdapter(
         }
         b.expiry.isVisible = item.expiresAt != null
         b.expiry.setTextColor(color)
-        b.expiry.text = item.expiresAt?.let { "${CardExpiry.label(it, now)} · ${Formatters.dateTime(it)}" }
+        b.expiry.text = item.expiresAt?.let { "${CardExpiry.label(it, now)} · ${ExpiryText.format(it)}" }
     }
 
     private companion object { const val EXPIRY_PAYLOAD = "expiry" }

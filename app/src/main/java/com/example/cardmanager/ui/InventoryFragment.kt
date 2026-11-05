@@ -2,15 +2,12 @@ package com.example.cardmanager.ui
 
 import android.os.Bundle
 import android.view.View
-import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.PopupMenu
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
-import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.Lifecycle
@@ -22,13 +19,9 @@ import com.example.cardmanager.MainActivity
 import com.example.cardmanager.R
 import com.example.cardmanager.data.CardCode
 import com.example.cardmanager.data.CardStatus
-import com.example.cardmanager.databinding.DialogImportBinding
 import com.example.cardmanager.databinding.FragmentInventoryBinding
 import com.example.cardmanager.ui.adapter.CardCodeAdapter
-import com.example.cardmanager.util.ImportParser
 import com.example.cardmanager.util.CardExpiry
-import com.example.cardmanager.util.Formatters
-import java.util.Calendar
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -53,7 +46,16 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
                     runCatching {
                         requireContext().contentResolver.openInputStream(uri)
                             ?.bufferedReader(Charsets.UTF_8)
-                            ?.use { it.readText() }
+                            ?.use { reader ->
+                                val buffer = CharArray(CardImportDialog.MAX_CHARS + 1)
+                                var size = 0
+                                while (size < buffer.size) {
+                                    val read = reader.read(buffer, size, buffer.size - size)
+                                    if (read < 0) break
+                                    size += read
+                                }
+                                String(buffer, 0, size)
+                            }
                     }.getOrNull()
                 }
                 if (text.isNullOrBlank()) {
@@ -82,6 +84,11 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
         binding.btnEmptyPaste.setOnClickListener { showImportDialog() }
         binding.btnImportFile.setOnClickListener { pickTxtFile() }
         binding.btnMore.setOnClickListener { showOverflowMenu(it) }
+        binding.btnBulk.setOnClickListener { openBulkManager() }
+        childFragmentManager.setFragmentResultListener(CardImportDialog.RESULT, viewLifecycleOwner) { _, result ->
+            handleEvent(InventoryEvent.Imported(com.example.cardmanager.repository.ImportOutcome(
+                result.getInt("added"), result.getInt("duplicates"), 0, 0)))
+        }
 
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -193,68 +200,15 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
     }
 
     private fun showImportDialog(fileText: String? = null) {
-        viewLifecycleOwner.lifecycleScope.launch {
-            val existing = viewModel.allCodes()
-            if (!isAdded) return@launch
-            val state = viewModel.uiState.value
-            val type = state.type
-            if (type.isBlank()) { showMessage("请先选择卡密类型"); return@launch }
-            val typeName = state.typeName(type)
-            val dialogBinding = DialogImportBinding.inflate(layoutInflater)
-            dialogBinding.title.text = getString(R.string.import_title, typeName)
-            dialogBinding.input.isVisible = fileText == null
-            if (fileText != null) dialogBinding.importHint.text = "TXT 文件已读取，确认后导入。"
-            var expiresAt: Long? = null
-            dialogBinding.expiry.setOnClickListener {
-                chooseExpiry(expiresAt) {
-                    expiresAt = it
-                    dialogBinding.expiry.text = if (it == null) "到期时间：不设置" else
-                        "到期时间：${Formatters.dateTime(it)}"
-                }
-            }
-
-            val dialog = MaterialAlertDialogBuilder(requireContext())
-                .setView(dialogBinding.root, 0, 0, 0, 0)
-                .setNegativeButton(R.string.cancel, null)
-                .setPositiveButton(getString(R.string.import_action, 0), null)
-                .create()
-
-            dialog.setOnShowListener {
-                val positive = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-
-                fun update() {
-                    val parsed = ImportParser.parse(fileText ?: dialogBinding.input.text.toString())
-                    val newCount = parsed.codes.count { it !in existing }
-                    val duplicates = parsed.totalLines - newCount
-                    dialogBinding.counter.text = getString(
-                        R.string.import_counter,
-                        parsed.totalLines, newCount, duplicates
-                    )
-                    positive.isEnabled = newCount > 0
-                    positive.text = getString(R.string.import_action, newCount)
-                }
-
-                update()
-                dialogBinding.input.doAfterTextChanged { update() }
-                positive.setOnClickListener {
-                    val raw = fileText ?: dialogBinding.input.text?.toString().orEmpty()
-                    if (raw.isNotBlank()) {
-                        if (CardExpiry.isExpired(expiresAt)) {
-                            dialogBinding.expiry.text = "到期时间已过，请重新设置"
-                            return@setOnClickListener
-                        }
-                        viewModel.importText(type, raw, expiresAt)
-                        dialog.dismiss()
-                    }
-                }
-            }
-
-            dialog.window?.setSoftInputMode(
-                (if (fileText == null) WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE else WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN) or
-                    WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
-            )
-            dialog.show()
-            if (fileText == null) dialogBinding.input.requestFocus()
+        val state = viewModel.uiState.value
+        if (state.type.isBlank()) { showMessage("请先选择卡密类型"); return }
+        if (fileText != null && fileText.length > CardImportDialog.MAX_CHARS) {
+            showMessage("TXT 过大，请分批导入，每批最多 ${CardImportDialog.MAX_CHARS} 个字符")
+            return
+        }
+        if (childFragmentManager.findFragmentByTag("card-import") == null) {
+            CardImportDialog.newInstance(state.type, state.typeName(state.type), fileText)
+                .show(childFragmentManager, "card-import")
         }
     }
 
@@ -287,34 +241,8 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
         showMessage(getString(R.string.code_copied))
     }
 
-    private fun chooseExpiry(current: Long?, onPicked: (Long?) -> Unit) {
-        MaterialAlertDialogBuilder(requireContext())
-            .setTitle("设置固定到期时间")
-            .setMessage(current?.let { "当前到期时间：${Formatters.dateTime(it)}" } ?: "当前未设置到期时间")
-            .setNegativeButton(R.string.cancel, null)
-            .setNeutralButton("不设有效期") { _, _ -> onPicked(null) }
-            .setPositiveButton("选择日期和时间") { _, _ ->
-                val selected = Calendar.getInstance().apply {
-                    timeInMillis = current?.takeIf { it > System.currentTimeMillis() }
-                        ?: System.currentTimeMillis() + 86_400_000
-                }
-                android.app.DatePickerDialog(requireContext(), { _, year, month, day ->
-                    android.app.TimePickerDialog(requireContext(), { _, hour, minute ->
-                        selected.set(year, month, day, hour, minute, 0)
-                        selected.set(Calendar.MILLISECOND, 0)
-                        val timestamp = selected.timeInMillis
-                        if (CardExpiry.isExpired(timestamp)) {
-                            MaterialAlertDialogBuilder(requireContext())
-                                .setMessage("到期时间必须晚于现在。")
-                                .setNegativeButton(R.string.cancel, null)
-                                .setPositiveButton("重新选择") { _, _ -> chooseExpiry(current, onPicked) }
-                                .show()
-                        } else onPicked(timestamp)
-                    }, selected.get(Calendar.HOUR_OF_DAY), selected.get(Calendar.MINUTE), true).show()
-                }, selected.get(Calendar.YEAR), selected.get(Calendar.MONTH), selected.get(Calendar.DAY_OF_MONTH))
-                    .apply { datePicker.minDate = System.currentTimeMillis() }.show()
-            }.show()
-    }
+    private fun chooseExpiry(current: Long?, onPicked: (Long?) -> Unit) =
+        ExpiryPicker.show(this, current, onPicked)
 
     private fun confirmDelete(card: CardCode) {
         MaterialAlertDialogBuilder(requireContext())
@@ -325,14 +253,25 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
             .show()
     }
 
+    private fun openBulkManager() {
+        val state = viewModel.uiState.value
+        if (state.type.isBlank()) showMessage("请先选择卡密类型")
+        else if (childFragmentManager.findFragmentByTag("inventory-bulk") == null) {
+            InventoryBulkDialog.newInstance(state.type, state.typeName(state.type))
+                .show(childFragmentManager, "inventory-bulk")
+        }
+    }
+
     private fun showOverflowMenu(anchor: View) {
         val state = viewModel.uiState.value
         PopupMenu(requireContext(), anchor).apply {
-            menu.add(0, MENU_IMPORT_TXT, 0, R.string.inventory_import_file)
+            menu.add(0, MENU_BULK, 0, "批量管理")
+            menu.add(0, MENU_IMPORT_TXT, 1, R.string.inventory_import_file)
             menu.add(0, MENU_CLEAR_UNUSED, 1,
                 getString(R.string.inventory_clear_unused, state.typeName(state.type)))
             setOnMenuItemClickListener { item ->
                 when (item.itemId) {
+                    MENU_BULK -> openBulkManager()
                     MENU_IMPORT_TXT -> pickTxtFile()
                     MENU_CLEAR_UNUSED -> confirmClearUnused()
                 }
@@ -383,5 +322,6 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
         const val MENU_IMPORT_TXT = 3
         const val MENU_CLEAR_UNUSED = 4
         const val MENU_EXPIRY = 5
+        const val MENU_BULK = 6
     }
 }

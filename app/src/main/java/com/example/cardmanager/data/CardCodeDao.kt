@@ -39,6 +39,15 @@ interface CardCodeDao {
     @Query("UPDATE card_codes SET expiresAt = :expiresAt WHERE id = :id")
     suspend fun updateExpiry(id: Long, expiresAt: Long?): Int
 
+    @Query("SELECT COUNT(*) FROM card_codes WHERE type = :type AND status = 'UNUSED' AND id IN (:ids)")
+    suspend fun countUnusedSelection(type: String, ids: List<Long>): Int
+
+    @Query("UPDATE card_codes SET expiresAt = :expiresAt WHERE type = :type AND status = 'UNUSED' AND id IN (:ids)")
+    suspend fun bulkUpdateUnusedExpiry(type: String, ids: List<Long>, expiresAt: Long?): Int
+
+    @Query("DELETE FROM card_codes WHERE type = :type AND status = 'UNUSED' AND id IN (:ids)")
+    suspend fun bulkDeleteUnused(type: String, ids: List<Long>): Int
+
     @Query("SELECT COUNT(*) FROM card_codes WHERE type = :type AND status = :status")
     fun observeCount(type: String, status: String): Flow<Int>
 

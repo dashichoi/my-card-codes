@@ -16,10 +16,11 @@
     </LinearLayout>
     <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
         android:paddingHorizontal="20dp" android:paddingBottom="12dp" android:textSize="13sp"
-        android:textColor="@color/text_secondary" android:text="这里只编辑草稿，完成后还需在模板页保存才生效。" />
+        android:textColor="@color/text_secondary" android:text="修改普通文字即可。彩色【标签】会自动填写；教程网址和声明正文在模板页单独设置。完成后还需保存模板。" />
     <androidx.core.widget.NestedScrollView android:layout_width="match_parent" android:layout_height="0dp"
         android:layout_weight="1" android:fillViewport="true" android:paddingHorizontal="20dp">
-        <EditText android:id="@+id/bodyEditorInput" android:layout_width="match_parent"
+        <com.example.cardmanager.ui.TemplateBodyInput android:id="@+id/bodyEditorInput"
+            android:saveEnabled="false" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:minHeight="240dp" android:padding="16dp"
             android:background="@drawable/bg_input" android:textColor="@color/text_primary"
             android:textColorHint="@color/text_tertiary" android:textSize="16sp" android:gravity="top|start"
@@ -34,6 +35,6 @@
         <TextView android:id="@+id/bodyEditorHelp" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:layout_marginTop="8dp" android:textSize="12sp"
             android:accessibilityLiveRegion="polite" android:textColor="@color/text_secondary"
-            android:text="大括号内是自动内容标记：发货时会替换成实际内容，无需手动填写。" />
+            android:text="【本次卡密】等标签会自动填写，不必改成真实卡密。需要更多标签请点上方按钮。" />
     </LinearLayout>
 </LinearLayout>

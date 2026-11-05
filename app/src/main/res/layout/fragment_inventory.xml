@@ -42,6 +42,13 @@
                     android:text="@string/inventory_subtitle_empty" />
             </LinearLayout>
 
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnBulk"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="48dp"
+                android:text="批量管理" />
+
             <ImageButton
                 android:id="@+id/btnImportFile"
                 android:layout_width="44dp"

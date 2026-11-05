@@ -314,6 +314,45 @@ class CardRepository(private val db: AppDatabase, private val imageStore: ImageS
 
     suspend fun updateExpiry(id: Long, expiresAt: Long?): Boolean = codeDao.updateExpiry(id, expiresAt) > 0
 
+    /** Only selected, persisted UNUSED cards are editable; expired UNUSED cards are included. */
+    suspend fun bulkUpdateExpiry(type: String, ids: List<Long>, expiresAt: Long?): Int {
+        if (ids.isEmpty()) return 0
+        return db.withTransaction {
+            val chunks = validateUnusedSelection(type, ids)
+            require(!CardExpiry.isExpired(expiresAt)) { "到期时间必须晚于现在" }
+            chunks.sumOf { chunk ->
+                val changed = codeDao.bulkUpdateUnusedExpiry(type, chunk, expiresAt)
+                require(changed == chunk.size) { "所选卡密状态已变化，请重新选择" }
+                changed
+            }
+        }
+    }
+
+    /** Never touches delivery history or cards outside the complete validated selection. */
+    suspend fun bulkDeleteCodes(type: String, ids: List<Long>): Int {
+        if (ids.isEmpty()) return 0
+        return db.withTransaction {
+            val chunks = validateUnusedSelection(type, ids)
+            chunks.sumOf { chunk ->
+                val changed = codeDao.bulkDeleteUnused(type, chunk)
+                require(changed == chunk.size) { "所选卡密状态已变化，请重新选择" }
+                changed
+            }
+        }
+    }
+
+    /** Call inside the write transaction; validate every chunk before performing any changes. */
+    private suspend fun validateUnusedSelection(type: String, ids: List<Long>): List<List<Long>> {
+        // Stay below SQLite's older 999-bind limit, including the type and expiry bindings.
+        val chunks = ids.distinct().chunked(900)
+        chunks.forEach { chunk ->
+            require(codeDao.countUnusedSelection(type, chunk) == chunk.size) {
+                "所选卡密已删除或状态已变化，请重新选择当前类型中待取出的卡密"
+            }
+        }
+        return chunks
+    }
+
     // ---------- 发货 ----------
 
     suspend fun deliver(type: String, now: Long? = null): DeliverOutcome {

@@ -140,8 +140,8 @@ class TemplateBodyEditorTest {
         instrumentation.runOnMainSync {
             val editor = activity.supportFragmentManager.findFragmentByTag("body-editor") as TemplateBodyEditorDialog
             val input = editor.requireView().findViewById<EditText>(R.id.bodyEditorInput)
-            assertEquals("前{tutorial_link}后 {card_code}", input.text.toString())
-            assertEquals(1 + "{tutorial_link}".length, input.selectionStart)
+            assertEquals("前{tutorial_link}后 {card_code}", TemplateTokenText.storage(input.text))
+            assertEquals(1 + "【教程链接】".length, input.selectionStart)
             editor.dismissNow(); activity.finish()
         }
     }

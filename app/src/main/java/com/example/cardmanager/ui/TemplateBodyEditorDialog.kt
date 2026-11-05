@@ -42,15 +42,20 @@ class TemplateBodyEditorDialog : DialogFragment() {
         initial = requireArguments().getString("content").orEmpty()
         val editor = view.findViewById<EditText>(R.id.bodyEditorInput)
         input = editor
-        editor.setText(savedInstanceState?.getString("draft") ?: initial)
+        editor.setText(TemplateTokenText.display(savedInstanceState?.getString("draft") ?: initial))
         val start = (savedInstanceState?.getInt("cursorStart") ?: editor.length()).coerceIn(0, editor.length())
         val end = (savedInstanceState?.getInt("cursorEnd") ?: start).coerceIn(start, editor.length())
         editor.setSelection(start, end)
         view.findViewById<View>(R.id.bodyEditorCancel).setOnClickListener { requestClose() }
         view.findViewById<View>(R.id.bodyEditorDone).setOnClickListener {
             if (editor.text.isBlank()) { editor.error = "文案不能为空"; return@setOnClickListener }
+            val stored = TemplateTokenText.storage(editor.text)
+            if (!stored.contains(TemplateRenderer.TOKEN_CARD)) {
+                editor.error = "请保留【本次卡密】标签，可通过「插入自动内容」添加"
+                return@setOnClickListener
+            }
             parentFragmentManager.setFragmentResult(RESULT, Bundle().apply {
-                putString("content", editor.text.toString())
+                putString("content", stored)
                 putString("scope", requireArguments().getString("scope"))
             })
             dismiss()
@@ -76,7 +81,7 @@ class TemplateBodyEditorDialog : DialogFragment() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         input?.let {
-            outState.putString("draft", it.text.toString())
+            outState.putString("draft", TemplateTokenText.storage(it.text))
             outState.putInt("cursorStart", it.selectionStart)
             outState.putInt("cursorEnd", it.selectionEnd)
         }
@@ -107,15 +112,16 @@ class TemplateBodyEditorDialog : DialogFragment() {
         picker = MaterialAlertDialogBuilder(requireContext()).setTitle("选择要自动填入的内容")
             .setAdapter(adapter) { _, index ->
                 val option = OPTIONS[index]
-                editor.text.replace(start, end, option.token)
-                editor.setSelection(start + option.token.length)
+                val label = TemplateTokenText.display(option.token)
+                editor.text.replace(start, end, label)
+                editor.setSelection(start + label.length)
                 editor.requestFocus()
                 view?.findViewById<TextView>(R.id.bodyEditorHelp)?.text = "已插入${option.title}，发货时自动替换为实际内容。"
             }.setNegativeButton("取消", null).show()
     }
 
     private fun requestClose() {
-        if (input?.text.toString() == initial) { dismiss(); return }
+        if (input?.text?.let { TemplateTokenText.storage(it) } == initial) { dismiss(); return }
         if (discardDialog?.isShowing == true) return
         discardDialog = MaterialAlertDialogBuilder(requireContext()).setTitle("放弃这次文案编辑？")
             .setMessage("本次编辑尚未完成，返回后仍保留进入编辑前的文案。")
