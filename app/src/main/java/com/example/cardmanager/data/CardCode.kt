@@ -24,6 +24,7 @@ object CardTypeDefaults {
 
 /** 卡密状态：待取出 → 发送中（已预留）→ 已出库。存储值保持兼容。 */
 object CardStatus {
+    const val EXPIRED = "EXPIRED" // Display/count projection only; never persisted.
     const val UNUSED = "UNUSED"
     const val GENERATED = "GENERATED"
     const val SHIPPED = "SHIPPED"
@@ -50,12 +51,14 @@ data class CardCode(
     val status: String = CardStatus.UNUSED,
     val importedAt: Long = System.currentTimeMillis(),
     val usedAt: Long? = null,
-    val shippedAt: Long? = null
+    val shippedAt: Long? = null,
+    val expiresAt: Long? = null
 )
 
 /** 分组统计投影，不是表。 */
 data class TypeStatusCount(
     val type: String,
     val status: String,
-    val count: Int
+    val count: Int,
+    val expiresAt: Long? = null
 )

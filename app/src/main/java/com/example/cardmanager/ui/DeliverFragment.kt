@@ -28,6 +28,7 @@ import com.example.cardmanager.data.DeliveryRecord
 import androidx.appcompat.app.AlertDialog
 import com.example.cardmanager.ui.view.TypeCardView
 import com.example.cardmanager.util.Formatters
+import com.example.cardmanager.util.CardExpiry
 import com.example.cardmanager.util.TemplateRenderer
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.launch
@@ -72,6 +73,7 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { viewModel.uiState.collect(::render) }
+                launch { CardExpiry.clock().collect { renderStockNote(viewModel.uiState.value, it) } }
                 launch { viewModel.events.collect(::handleEvent) }
                 launch {
                     (requireActivity().application as CardManagerApp).prefs.namesChanged.collect {
@@ -145,11 +147,7 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
         val previewCode = record?.code ?: state.nextCard?.code ?: getString(R.string.deliver_example_code)
         renderSegments(state.preview, previewCode)
 
-        binding.previewNote.isVisible = record != null || state.nextCard != null
-        binding.previewNote.text = when {
-            record != null -> getString(R.string.deliver_pending_stock, (state.waiting - 1).coerceAtLeast(0))
-            else -> getString(R.string.deliver_next_stock, state.waiting)
-        }
+        renderStockNote(state)
 
         when {
             record != null -> {
@@ -187,6 +185,18 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
             binding.recentTime.text = Formatters.friendlyTime(latest.createdAt)
             StatusStyles.recordStatus(binding.recentStatus, latest.status)
         }
+    }
+
+    private fun renderStockNote(state: DeliverUiState, now: Long = System.currentTimeMillis()) {
+        val ui = _binding ?: return
+        val pending = state.currentRecord != null
+        val expiry = if (pending) null else state.nextCard?.expiresAt
+        ui.previewNote.isVisible = pending || state.nextCard != null
+        val summary = if (pending) getString(R.string.deliver_pending_stock, (state.waiting - 1).coerceAtLeast(0))
+            else getString(R.string.deliver_next_stock, state.waiting)
+        ui.previewNote.text = if (expiry == null) summary else "$summary · ${CardExpiry.label(expiry, now)}"
+        ui.previewNote.setTextColor(ContextCompat.getColor(requireContext(),
+            if (CardExpiry.isSoon(expiry, now) || CardExpiry.isExpired(expiry, now)) R.color.amber_text else R.color.text_secondary))
     }
 
     private fun renderSegments(rendered: TemplateRenderer.Rendered?, code: String) {

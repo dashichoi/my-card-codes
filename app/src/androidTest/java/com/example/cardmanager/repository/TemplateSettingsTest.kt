@@ -48,7 +48,7 @@ class TemplateSettingsTest {
         sqlite.execSQL("INSERT INTO delivery_records(cardCodeId,code,type,content,createdAt,status) VALUES(1,'LEGACY-CARD','A','历史原文',123,'SHIPPED')")
         sqlite.execSQL("INSERT INTO quick_snippets(title,content,createdAt,updatedAt,imagesJson,isPinned) VALUES('原快捷','快捷原文',123,123,'[]',1)")
         sqlite.version = 4; sqlite.close()
-        val db = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(AppDatabase.MIGRATION_4_5).build()
+        val db = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6).build()
         try {
             val row = db.cardTemplateDao().get("A")!!
             assertEquals("保留 {card_code}", row.content)
@@ -56,7 +56,9 @@ class TemplateSettingsTest {
             assertEquals("原声明", row.disclaimer)
             assertEquals(123L, row.updatedAt)
             assertFalse(row.inheritContent || row.inheritTutorial || row.inheritDisclaimer)
-            assertEquals("LEGACY-CARD", db.cardCodeDao().getAll().single().code)
+            val legacyCard = db.cardCodeDao().getAll().single()
+            assertEquals("LEGACY-CARD", legacyCard.code)
+            assertNull(legacyCard.expiresAt)
             assertEquals("历史原文", db.deliveryRecordDao().getAll().single().content)
             assertEquals("快捷原文", db.quickSnippetDao().getAll().single().content)
             assertTrue(db.quickSnippetDao().getAll().single().isPinned)

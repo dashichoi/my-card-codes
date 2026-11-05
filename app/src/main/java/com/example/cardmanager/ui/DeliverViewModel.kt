@@ -126,7 +126,7 @@ class DeliverViewModel(app: Application) : AndroidViewModel(app) {
                 generated = count(base.counts, entity.key, CardStatus.GENERATED),
                 shipped = count(base.counts, entity.key, CardStatus.SHIPPED)
             )
-        }
+        }.sortedByDescending { it.unused > 0 }
         DeliverUiState(
             types = stats,
             type = base.type,

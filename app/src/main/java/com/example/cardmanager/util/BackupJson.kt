@@ -19,7 +19,7 @@ import com.google.gson.JsonParser
 object BackupJson {
 
     const val APP_ID = "cardmanager"
-    const val VERSION = 5
+    const val VERSION = 6
 
     private val gson: Gson = GsonBuilder()
         .setPrettyPrinting()
@@ -88,7 +88,8 @@ object BackupJson {
                 },
                 importedAt = o.long("importedAt").takeIf { it > 0 } ?: System.currentTimeMillis(),
                 usedAt = o.longOrNull("usedAt"),
-                shippedAt = o.longOrNull("shippedAt")
+                shippedAt = o.longOrNull("shippedAt"),
+                expiresAt = o.longOrNull("expiresAt")
             )
         }.orEmpty()
 

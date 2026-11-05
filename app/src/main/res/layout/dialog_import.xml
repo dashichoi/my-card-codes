@@ -17,6 +17,7 @@
         android:textStyle="bold" />
 
     <TextView
+        android:id="@+id/importHint"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
@@ -51,5 +52,13 @@
         android:layout_marginTop="10dp"
         android:textColor="@color/text_secondary"
         android:textSize="11.5sp" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/expiry"
+        style="@style/Widget.Material3.Button.TextButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="48dp"
+        android:text="到期时间：不设置" />
 
 </LinearLayout>

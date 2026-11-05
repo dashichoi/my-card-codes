@@ -27,11 +27,17 @@ interface CardCodeDao {
     @Query("SELECT * FROM card_codes WHERE type = :type ORDER BY id DESC")
     fun observeByType(type: String): Flow<List<CardCode>>
 
-    @Query("SELECT * FROM card_codes WHERE type = :type AND status = 'UNUSED' ORDER BY id ASC LIMIT 1")
-    suspend fun firstUnused(type: String): CardCode?
+    @Query("SELECT * FROM card_codes WHERE type = :type AND status = 'UNUSED' AND (expiresAt IS NULL OR expiresAt > :now) ORDER BY id ASC LIMIT 1")
+    suspend fun firstUnused(type: String, now: Long): CardCode?
 
-    @Query("SELECT * FROM card_codes WHERE type = :type AND status = 'UNUSED' ORDER BY id ASC LIMIT 1")
-    fun observeFirstUnused(type: String): Flow<CardCode?>
+    @Query("SELECT * FROM card_codes WHERE type = :type AND status = 'UNUSED' ORDER BY id ASC")
+    fun observeUnusedCandidates(type: String): Flow<List<CardCode>>
+
+    @Query("SELECT COUNT(*) FROM card_codes WHERE type = :type AND status = 'UNUSED' AND (expiresAt IS NULL OR expiresAt > :now)")
+    suspend fun countAvailable(type: String, now: Long): Int
+
+    @Query("UPDATE card_codes SET expiresAt = :expiresAt WHERE id = :id")
+    suspend fun updateExpiry(id: Long, expiresAt: Long?): Int
 
     @Query("SELECT COUNT(*) FROM card_codes WHERE type = :type AND status = :status")
     fun observeCount(type: String, status: String): Flow<Int>
@@ -42,10 +48,10 @@ interface CardCodeDao {
     @Query("SELECT COUNT(*) FROM card_codes WHERE type = :type")
     fun observeTotal(type: String): Flow<Int>
 
-    @Query("SELECT type, status, COUNT(*) AS count FROM card_codes GROUP BY type, status")
+    @Query("SELECT type, status, COUNT(*) AS count, CASE WHEN status = 'UNUSED' THEN expiresAt ELSE NULL END AS expiresAt FROM card_codes GROUP BY type, status, CASE WHEN status = 'UNUSED' THEN expiresAt ELSE NULL END")
     fun observeCounts(): Flow<List<TypeStatusCount>>
 
-    @Query("UPDATE card_codes SET status = :status, usedAt = :usedAt WHERE id = :id AND status = 'UNUSED'")
+    @Query("UPDATE card_codes SET status = :status, usedAt = :usedAt WHERE id = :id AND status = 'UNUSED' AND (expiresAt IS NULL OR expiresAt > :usedAt)")
     suspend fun markGenerated(id: Long, status: String, usedAt: Long): Int
 
     @Query("UPDATE card_codes SET status = 'SHIPPED', shippedAt = :shippedAt WHERE id = :id")
@@ -54,8 +60,8 @@ interface CardCodeDao {
     @Query("DELETE FROM card_codes WHERE id = :id")
     suspend fun deleteById(id: Long): Int
 
-    @Query("DELETE FROM card_codes WHERE type = :type AND status = 'UNUSED'")
-    suspend fun deleteUnused(type: String): Int
+    @Query("DELETE FROM card_codes WHERE type = :type AND status = 'UNUSED' AND (expiresAt IS NULL OR expiresAt > :now)")
+    suspend fun deleteUnused(type: String, now: Long): Int
 
     @Query("DELETE FROM card_codes")
     suspend fun clearAll()

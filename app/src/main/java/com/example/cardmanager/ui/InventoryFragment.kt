@@ -26,6 +26,9 @@ import com.example.cardmanager.databinding.DialogImportBinding
 import com.example.cardmanager.databinding.FragmentInventoryBinding
 import com.example.cardmanager.ui.adapter.CardCodeAdapter
 import com.example.cardmanager.util.ImportParser
+import com.example.cardmanager.util.CardExpiry
+import com.example.cardmanager.util.Formatters
+import java.util.Calendar
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -56,7 +59,7 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
                 if (text.isNullOrBlank()) {
                     showMessage(getString(R.string.inventory_import_file_error))
                 } else {
-                    viewModel.importText(text)
+                    showImportDialog(text)
                 }
             }
         }
@@ -65,10 +68,7 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
         _binding = FragmentInventoryBinding.bind(view)
 
         adapter = CardCodeAdapter(
-            onClick = { card ->
-                requireContext().copyToClipboard("卡密", card.code)
-                showMessage(getString(R.string.code_copied))
-            },
+            onClick = ::copyCode,
             onLongClick = { card, anchor -> showCodeMenu(card, anchor) }
         )
         binding.list.layoutManager = LinearLayoutManager(requireContext())
@@ -86,6 +86,7 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { viewModel.uiState.collect(::render) }
+                launch { CardExpiry.clock().collect(adapter::refreshExpiry) }
                 launch { viewModel.events.collect(::handleEvent) }
                 launch {
                     (requireActivity().application as CardManagerApp).prefs.namesChanged.collect {
@@ -175,7 +176,9 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
         binding.subtitle.text = if (totalAll == 0) {
             getString(R.string.inventory_subtitle_empty)
         } else {
-            getString(R.string.inventory_subtitle_total, totalAll)
+            val expired = state.count(state.type, CardStatus.EXPIRED)
+            getString(R.string.inventory_subtitle_total, totalAll) +
+                if (expired > 0) " · 本类型已过期 ${expired} 张" else ""
         }
 
         adapter.submitList(state.codes)
@@ -189,15 +192,26 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
         )
     }
 
-    private fun showImportDialog() {
+    private fun showImportDialog(fileText: String? = null) {
         viewLifecycleOwner.lifecycleScope.launch {
             val existing = viewModel.allCodes()
             if (!isAdded) return@launch
             val state = viewModel.uiState.value
             val type = state.type
+            if (type.isBlank()) { showMessage("请先选择卡密类型"); return@launch }
             val typeName = state.typeName(type)
             val dialogBinding = DialogImportBinding.inflate(layoutInflater)
             dialogBinding.title.text = getString(R.string.import_title, typeName)
+            dialogBinding.input.isVisible = fileText == null
+            if (fileText != null) dialogBinding.importHint.text = "TXT 文件已读取，确认后导入。"
+            var expiresAt: Long? = null
+            dialogBinding.expiry.setOnClickListener {
+                chooseExpiry(expiresAt) {
+                    expiresAt = it
+                    dialogBinding.expiry.text = if (it == null) "到期时间：不设置" else
+                        "到期时间：${Formatters.dateTime(it)}"
+                }
+            }
 
             val dialog = MaterialAlertDialogBuilder(requireContext())
                 .setView(dialogBinding.root, 0, 0, 0, 0)
@@ -209,7 +223,7 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
                 val positive = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
 
                 fun update() {
-                    val parsed = ImportParser.parse(dialogBinding.input.text.toString())
+                    val parsed = ImportParser.parse(fileText ?: dialogBinding.input.text.toString())
                     val newCount = parsed.codes.count { it !in existing }
                     val duplicates = parsed.totalLines - newCount
                     dialogBinding.counter.text = getString(
@@ -223,20 +237,24 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
                 update()
                 dialogBinding.input.doAfterTextChanged { update() }
                 positive.setOnClickListener {
-                    val raw = dialogBinding.input.text?.toString().orEmpty()
+                    val raw = fileText ?: dialogBinding.input.text?.toString().orEmpty()
                     if (raw.isNotBlank()) {
-                        viewModel.importText(raw)
+                        if (CardExpiry.isExpired(expiresAt)) {
+                            dialogBinding.expiry.text = "到期时间已过，请重新设置"
+                            return@setOnClickListener
+                        }
+                        viewModel.importText(type, raw, expiresAt)
                         dialog.dismiss()
                     }
                 }
             }
 
             dialog.window?.setSoftInputMode(
-                WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE or
+                (if (fileText == null) WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE else WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN) or
                     WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
             )
             dialog.show()
-            dialogBinding.input.requestFocus()
+            if (fileText == null) dialogBinding.input.requestFocus()
         }
     }
 
@@ -247,18 +265,55 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
     private fun showCodeMenu(card: CardCode, anchor: View) {
         PopupMenu(requireContext(), anchor).apply {
             menu.add(0, MENU_COPY, 0, R.string.copy)
-            menu.add(0, MENU_DELETE, 1, R.string.delete)
+            menu.add(0, MENU_EXPIRY, 1, "设置有效期")
+            menu.add(0, MENU_DELETE, 2, R.string.delete)
             setOnMenuItemClickListener { item ->
                 when (item.itemId) {
-                    MENU_COPY -> {
-                        requireContext().copyToClipboard("卡密", card.code)
-                        showMessage(getString(R.string.code_copied))
-                    }
+                    MENU_COPY -> copyCode(card)
+                    MENU_EXPIRY -> chooseExpiry(card.expiresAt) { viewModel.updateExpiry(card.id, it) }
                     MENU_DELETE -> confirmDelete(card)
                 }
                 true
             }
         }.show()
+    }
+
+    private fun copyCode(card: CardCode) {
+        if (CardExpiry.isExpired(card.expiresAt)) {
+            showMessage("该卡密已过期，未复制")
+            return
+        }
+        requireContext().copyToClipboard("卡密", card.code)
+        showMessage(getString(R.string.code_copied))
+    }
+
+    private fun chooseExpiry(current: Long?, onPicked: (Long?) -> Unit) {
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle("设置固定到期时间")
+            .setMessage(current?.let { "当前到期时间：${Formatters.dateTime(it)}" } ?: "当前未设置到期时间")
+            .setNegativeButton(R.string.cancel, null)
+            .setNeutralButton("不设有效期") { _, _ -> onPicked(null) }
+            .setPositiveButton("选择日期和时间") { _, _ ->
+                val selected = Calendar.getInstance().apply {
+                    timeInMillis = current?.takeIf { it > System.currentTimeMillis() }
+                        ?: System.currentTimeMillis() + 86_400_000
+                }
+                android.app.DatePickerDialog(requireContext(), { _, year, month, day ->
+                    android.app.TimePickerDialog(requireContext(), { _, hour, minute ->
+                        selected.set(year, month, day, hour, minute, 0)
+                        selected.set(Calendar.MILLISECOND, 0)
+                        val timestamp = selected.timeInMillis
+                        if (CardExpiry.isExpired(timestamp)) {
+                            MaterialAlertDialogBuilder(requireContext())
+                                .setMessage("到期时间必须晚于现在。")
+                                .setNegativeButton(R.string.cancel, null)
+                                .setPositiveButton("重新选择") { _, _ -> chooseExpiry(current, onPicked) }
+                                .show()
+                        } else onPicked(timestamp)
+                    }, selected.get(Calendar.HOUR_OF_DAY), selected.get(Calendar.MINUTE), true).show()
+                }, selected.get(Calendar.YEAR), selected.get(Calendar.MONTH), selected.get(Calendar.DAY_OF_MONTH))
+                    .apply { datePicker.minDate = System.currentTimeMillis() }.show()
+            }.show()
     }
 
     private fun confirmDelete(card: CardCode) {
@@ -327,5 +382,6 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
         const val MENU_DELETE = 2
         const val MENU_IMPORT_TXT = 3
         const val MENU_CLEAR_UNUSED = 4
+        const val MENU_EXPIRY = 5
     }
 }

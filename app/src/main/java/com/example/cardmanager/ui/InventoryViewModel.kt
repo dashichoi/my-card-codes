@@ -34,7 +34,7 @@ data class InventoryUiState(
         counts.firstOrNull { it.type == type && it.status == status }?.count ?: 0
 
     fun total(type: String): Int =
-        count(type, CardStatus.UNUSED) + count(type, CardStatus.GENERATED) + count(type, CardStatus.SHIPPED)
+        count(type, CardStatus.UNUSED) + count(type, CardStatus.GENERATED) + count(type, CardStatus.SHIPPED) + count(type, CardStatus.EXPIRED)
 
     fun typeName(key: String): String = types.firstOrNull { it.key == key }?.name ?: key
 }
@@ -70,7 +70,9 @@ class InventoryViewModel(app: Application) : AndroidViewModel(app) {
         activeType.flatMapLatest { repository.observeCodes(it) },
         repository.observeCounts()
     ) { types, type, codes, counts ->
-        InventoryUiState(types, type, codes, counts)
+        InventoryUiState(types.sortedByDescending { entity ->
+            counts.any { it.type == entity.key && it.status == CardStatus.UNUSED && it.count > 0 }
+        }, type, codes.filter { it.type == type }, counts)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), InventoryUiState())
 
     fun selectType(type: String) {
@@ -80,11 +82,10 @@ class InventoryViewModel(app: Application) : AndroidViewModel(app) {
 
     suspend fun allCodes(): Set<String> = repository.allCodes().toHashSet()
 
-    fun importText(raw: String) {
+    fun importText(type: String, raw: String, expiresAt: Long?) {
         viewModelScope.launch {
-            val type = activeType.stateIn(viewModelScope).value
             try {
-                val outcome = repository.importCodes(type, raw)
+                val outcome = repository.importCodes(type, raw, expiresAt)
                 _events.emit(InventoryEvent.Imported(outcome))
             } catch (e: CancellationException) {
                 throw e
@@ -97,6 +98,19 @@ class InventoryViewModel(app: Application) : AndroidViewModel(app) {
                         )
                     )
                 )
+            }
+        }
+    }
+
+    fun updateExpiry(id: Long, expiresAt: Long?) {
+        viewModelScope.launch {
+            try {
+                val updated = repository.updateExpiry(id, expiresAt)
+                _events.emit(InventoryEvent.Message(if (updated) "有效期已更新" else "卡密不存在"))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _events.emit(InventoryEvent.Message("有效期更新失败，请重试"))
             }
         }
     }

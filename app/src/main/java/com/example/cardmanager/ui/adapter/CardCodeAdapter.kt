@@ -4,6 +4,10 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.recyclerview.widget.DiffUtil
+import androidx.core.content.ContextCompat
+import androidx.core.view.isVisible
+import com.example.cardmanager.R
+import com.example.cardmanager.util.CardExpiry
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.example.cardmanager.data.CardCode
@@ -16,6 +20,24 @@ class CardCodeAdapter(
     private val onClick: (CardCode) -> Unit,
     private val onLongClick: (CardCode, View) -> Unit
 ) : ListAdapter<CardCode, CardCodeAdapter.VH>(Diff) {
+
+    private var now = System.currentTimeMillis()
+
+    fun refreshExpiry(now: Long) {
+        val previous = this.now
+        this.now = now
+        currentList.forEachIndexed { index, item ->
+            if (item.expiresAt != null && CardExpiry.label(item.expiresAt, previous) != CardExpiry.label(item.expiresAt, now)) {
+                notifyItemChanged(index, EXPIRY_PAYLOAD)
+            }
+        }
+    }
+
+    override fun onBindViewHolder(holder: VH, position: Int, payloads: MutableList<Any>) {
+        if (payloads.isNotEmpty() && payloads.all { it == EXPIRY_PAYLOAD }) {
+            bindExpiry(holder.binding, getItem(position))
+        } else super.onBindViewHolder(holder, position, payloads)
+    }
 
     class VH(val binding: ItemCardCodeBinding) : RecyclerView.ViewHolder(binding.root)
 
@@ -33,13 +55,30 @@ class CardCodeAdapter(
             CardStatus.SHIPPED -> "${Formatters.friendlyTime(item.shippedAt ?: item.usedAt ?: item.importedAt)} 已发货"
             else -> "${Formatters.friendlyTime(item.importedAt)} 导入"
         }
-        StatusStyles.cardStatus(b.status, item.status)
+        bindExpiry(b, item)
         b.root.setOnClickListener { onClick(item) }
         b.root.setOnLongClickListener {
             onLongClick(item, b.root)
             true
         }
     }
+
+    private fun bindExpiry(b: ItemCardCodeBinding, item: CardCode) {
+        val expired = CardExpiry.isExpired(item.expiresAt, now)
+        val warning = expired || CardExpiry.isSoon(item.expiresAt, now)
+        val color = ContextCompat.getColor(b.root.context, if (warning) R.color.amber_text else R.color.text_secondary)
+        StatusStyles.cardStatus(b.status, item.status)
+        if (expired && item.status == CardStatus.UNUSED) {
+            b.status.text = "已过期"
+            b.status.setTextColor(color)
+            b.status.backgroundTintList = ContextCompat.getColorStateList(b.root.context, R.color.amber_bg)
+        }
+        b.expiry.isVisible = item.expiresAt != null
+        b.expiry.setTextColor(color)
+        b.expiry.text = item.expiresAt?.let { "${CardExpiry.label(it, now)} · ${Formatters.dateTime(it)}" }
+    }
+
+    private companion object { const val EXPIRY_PAYLOAD = "expiry" }
 
     private object Diff : DiffUtil.ItemCallback<CardCode>() {
         override fun areItemsTheSame(oldItem: CardCode, newItem: CardCode) = oldItem.id == newItem.id

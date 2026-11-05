@@ -24,6 +24,9 @@ import com.example.cardmanager.util.TemplateRenderer
 import com.example.cardmanager.util.TemplatePolicy
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import com.example.cardmanager.util.CardExpiry
 import kotlinx.coroutines.flow.map
 import java.time.Instant
 
@@ -51,13 +54,25 @@ class CardRepository(private val db: AppDatabase, private val imageStore: ImageS
 
     suspend fun allTypes(): List<CardTypeEntity> = typeDao.getAll()
 
-    fun observeCounts(): Flow<List<TypeStatusCount>> = codeDao.observeCounts()
+    fun observeCounts(): Flow<List<TypeStatusCount>> =
+        combine(codeDao.observeCounts(), CardExpiry.clock()) { buckets, now ->
+            buckets.groupBy { bucket ->
+                val status = if (bucket.status == CardStatus.UNUSED && CardExpiry.isExpired(bucket.expiresAt, now))
+                    CardStatus.EXPIRED else bucket.status
+                bucket.type to status
+            }.map { (key, group) -> TypeStatusCount(key.first, key.second, group.sumOf { it.count }) }
+        }.distinctUntilChanged()
 
     fun observeCodes(type: String): Flow<List<CardCode>> = codeDao.observeByType(type)
 
-    fun observeUnused(type: String): Flow<Int> = codeDao.observeCount(type, CardStatus.UNUSED)
+    fun observeUnused(type: String): Flow<Int> = observeCounts().map { counts ->
+        counts.firstOrNull { it.type == type && it.status == CardStatus.UNUSED }?.count ?: 0
+    }.distinctUntilChanged()
 
-    fun observeFirstUnused(type: String): Flow<CardCode?> = codeDao.observeFirstUnused(type)
+    fun observeFirstUnused(type: String): Flow<CardCode?> =
+        combine(codeDao.observeUnusedCandidates(type), CardExpiry.clock()) { cards, now ->
+            cards.firstOrNull { !CardExpiry.isExpired(it.expiresAt, now) }
+        }.distinctUntilChanged()
 
     fun observeTotal(type: String): Flow<Int> = codeDao.observeTotal(type)
 
@@ -275,13 +290,14 @@ class CardRepository(private val db: AppDatabase, private val imageStore: ImageS
 
     // ---------- 导入 / 删除 ----------
 
-    suspend fun importCodes(type: String, raw: String): ImportOutcome {
+    suspend fun importCodes(type: String, raw: String, expiresAt: Long? = null): ImportOutcome {
+        require(!CardExpiry.isExpired(expiresAt)) { "到期时间必须晚于现在" }
         val parsed = ImportParser.parse(raw)
         if (parsed.codes.isEmpty()) {
             return ImportOutcome(0, 0, parsed.totalLines, parsed.blankLines)
         }
         return db.withTransaction {
-            val rowIds = codeDao.insertAll(parsed.codes.map { CardCode(code = it, type = type) })
+            val rowIds = codeDao.insertAll(parsed.codes.map { CardCode(code = it, type = type, expiresAt = expiresAt) })
             val added = rowIds.count { it != -1L }
             ImportOutcome(
                 added = added,
@@ -294,27 +310,31 @@ class CardRepository(private val db: AppDatabase, private val imageStore: ImageS
 
     suspend fun deleteCode(id: Long): Boolean = codeDao.deleteById(id) > 0
 
-    suspend fun deleteUnused(type: String): Int = codeDao.deleteUnused(type)
+    suspend fun deleteUnused(type: String): Int = codeDao.deleteUnused(type, System.currentTimeMillis())
+
+    suspend fun updateExpiry(id: Long, expiresAt: Long?): Boolean = codeDao.updateExpiry(id, expiresAt) > 0
 
     // ---------- 发货 ----------
 
-    suspend fun deliver(type: String, now: Long = System.currentTimeMillis()): DeliverOutcome {
+    suspend fun deliver(type: String, now: Long? = null): DeliverOutcome {
         return try {
             db.withTransaction {
+                val pickedAt = now ?: System.currentTimeMillis()
                 recordDao.firstPending(type)?.let { pending ->
-                    return@withTransaction DeliverOutcome.Success(pending, codeDao.count(type, CardStatus.UNUSED))
+                    return@withTransaction DeliverOutcome.Success(pending, codeDao.countAvailable(type, pickedAt))
                 }
                 val template = templateFor(type)
                     ?: return@withTransaction DeliverOutcome.NoTemplate
-                val card = codeDao.firstUnused(type)
+                val card = codeDao.firstUnused(type, pickedAt)
                     ?: return@withTransaction DeliverOutcome.NoStock
 
-                val rendered = TemplateRenderer.render(template, card.code, now)
+                val rendered = TemplateRenderer.render(template, card.code, pickedAt)
                 require(rendered.fullText.contains(card.code)) { "模板必须包含卡密变量 {card_code}，且卡密所在行不能被空变量删除" }
-                val updated = codeDao.markGenerated(card.id, CardStatus.GENERATED, now)
+                val commitAt = now ?: System.currentTimeMillis()
+                val updated = codeDao.markGenerated(card.id, CardStatus.GENERATED, commitAt)
                 if (updated != 1) {
                     // 抛异常触发事务回滚，避免「扣了库存却没记录」
-                    error("库存状态已变化，请重试")
+                    error(if (CardExpiry.isExpired(card.expiresAt, commitAt)) "该卡密刚刚到期，请重试" else "库存状态已变化，请重试")
                 }
 
                 val record = DeliveryRecord(
@@ -322,14 +342,14 @@ class CardRepository(private val db: AppDatabase, private val imageStore: ImageS
                     code = card.code,
                     type = type,
                     content = rendered.fullText,
-                    createdAt = now,
+                    createdAt = pickedAt,
                     status = DeliveryStatus.PENDING
                 )
                 val recordId = recordDao.insert(record)
                 if (recordId <= 0) {
                     error("写入发货记录失败，库存未变动")
                 }
-                val remaining = codeDao.count(type, CardStatus.UNUSED)
+                val remaining = codeDao.countAvailable(type, commitAt)
                 DeliverOutcome.Success(record.copy(id = recordId), remaining)
             }
         } catch (e: CancellationException) {
