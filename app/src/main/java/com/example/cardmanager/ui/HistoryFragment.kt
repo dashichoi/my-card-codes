@@ -71,7 +71,14 @@ class HistoryFragment : Fragment(R.layout.fragment_history) {
             }
         }
 
-        listOf("全部记录", "待确认发货", "已发货").forEach { binding.statusTabs.addTab(binding.statusTabs.newTab().setText(it)) }
+        listOf("全部记录", "待确认", "已发货").forEach { label ->
+            val pill = android.widget.TextView(requireContext()).apply {
+                text = label; textSize = 13f; gravity = android.view.Gravity.CENTER
+                minimumHeight = (40 * resources.displayMetrics.density).toInt()
+                setPadding((12 * resources.displayMetrics.density).toInt(), 0, (12 * resources.displayMetrics.density).toInt(), 0)
+            }
+            binding.statusTabs.addTab(binding.statusTabs.newTab().setCustomView(pill))
+        }
         binding.statusTabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
             override fun onTabSelected(tab: TabLayout.Tab) {
                 if (!syncingFilters) viewModel.setStatusFilter(when(tab.position) { 1 -> DeliveryStatus.PENDING; 2 -> DeliveryStatus.SHIPPED; else -> null })
@@ -86,13 +93,8 @@ class HistoryFragment : Fragment(R.layout.fragment_history) {
             override fun onTabUnselected(tab: TabLayout.Tab) {}
             override fun onTabReselected(tab: TabLayout.Tab) {}
         })
-        binding.btnDateFilter.setOnClickListener {
-            val options = HistoryDateFilter.values()
-            MaterialAlertDialogBuilder(requireContext()).setTitle("按取出日期筛选")
-                .setSingleChoiceItems(options.map { it.label }.toTypedArray(), viewModel.uiState.value.dateFilter.ordinal) { dialog, index ->
-                    viewModel.setDateFilter(options[index]); dialog.dismiss()
-                }.setNegativeButton("取消", null).show()
-        }
+        binding.btnDateFilter.setOnClickListener { showCompactFilters() }
+
 
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -114,7 +116,7 @@ class HistoryFragment : Fragment(R.layout.fragment_history) {
         binding.searchContainer.isVisible = !compact
         binding.statusTabs.isVisible = !compact
         binding.btnDateFilter.isVisible = !compact
-        binding.typeTabs.isVisible = !compact
+        binding.typeTabs.isVisible = false
         if (compact) {
             binding.historyTitle.textSize = 20f
             binding.historyHeader.setPadding(binding.historyHeader.paddingLeft, 0, binding.historyHeader.paddingRight, 0)
@@ -215,7 +217,17 @@ class HistoryFragment : Fragment(R.layout.fragment_history) {
         syncingFilters = true
         val selectedStatus = when (state.statusFilter) { DeliveryStatus.PENDING -> 1; DeliveryStatus.SHIPPED -> 2; else -> 0 }
         if (binding.statusTabs.selectedTabPosition != selectedStatus) binding.statusTabs.getTabAt(selectedStatus)?.select()
-        binding.btnDateFilter.text = state.dateFilter.label + " ▾"
+        binding.btnDateFilter.text = (state.typeFilter?.let { state.typeNames[it] } ?: "全部类型") + " / " + state.dateFilter.label + " ▾"
+        for (index in 0 until binding.statusTabs.tabCount) {
+            val pill = binding.statusTabs.getTabAt(index)?.customView as? android.widget.TextView ?: continue
+            val selected = index == selectedStatus
+            pill.text = when (index) { 1 -> "待确认 ${state.pendingRecords.size}"; 2 -> "已发货"; else -> "全部记录" }
+            pill.setTextColor(resources.getColor(if (selected) R.color.brand else R.color.text_secondary, null))
+            pill.background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = 24 * resources.displayMetrics.density
+                setColor(resources.getColor(if (selected) R.color.brand_container else R.color.surface_card, null))
+            }
+        }
         if (renderedTypes.map { it.key } != state.chips.map { it.key } || binding.typeTabs.tabCount != state.chips.size) {
             binding.typeTabs.removeAllTabs()
             state.chips.forEach { item ->

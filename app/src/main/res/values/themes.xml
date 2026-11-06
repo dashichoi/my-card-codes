@@ -118,6 +118,7 @@
     <!-- 底部导航 -->
     <style name="Widget.CardManager.BottomNav" parent="Widget.Material3.BottomNavigationView">
         <item name="android:background">@color/surface_card</item>
+        <item name="itemIconSize">22dp</item>
         <item name="itemIconTint">@color/nav_item_color</item>
         <item name="itemTextColor">@color/nav_item_color</item>
         <item name="itemActiveIndicatorStyle">@style/Widget.CardManager.NavIndicator</item>
@@ -135,8 +136,8 @@
 
     <style name="Widget.CardManager.NavIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
         <item name="android:color">@color/brand_container</item>
-        <item name="android:width">54dp</item>
-        <item name="android:height">30dp</item>
+        <item name="android:width">50dp</item>
+        <item name="android:height">27dp</item>
     </style>
 
     <!-- 输入框 -->

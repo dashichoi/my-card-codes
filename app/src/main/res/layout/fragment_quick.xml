@@ -31,7 +31,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="5dp"
-                android:text="@string/quick_subtitle" />
+                android:visibility="gone" android:text="@string/quick_subtitle" />
         </LinearLayout>
 
         <LinearLayout
@@ -144,10 +144,10 @@
         android:id="@+id/fabNew"
         style="@style/Widget.CardManager.Button"
         android:layout_width="match_parent"
-        android:layout_height="56dp"
+        android:layout_height="48dp"
         android:layout_gravity="bottom"
         android:layout_marginHorizontal="20dp"
-        android:layout_marginBottom="12dp"
+        android:layout_marginBottom="30dp"
         android:text="@string/quick_new"
         android:textColor="@color/on_primary"
         android:textSize="13.5sp"
@@ -158,4 +158,5 @@
         app:icon="@drawable/ic_plus"
         app:iconTint="@color/on_primary" />
 
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="bottom" android:gravity="center" android:layout_marginBottom="8dp" android:text="点击复制 · 编辑自动保存" android:textSize="11sp" android:textColor="@color/text_secondary"/>
 </FrameLayout>

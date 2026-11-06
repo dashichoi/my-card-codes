@@ -42,12 +42,20 @@ class BRedesignAcceptanceTest {
         val oldType=app.prefs.selectedType
         val oldMode=AppCompatDelegate.getDefaultNightMode()
         try {
-            val month=repo.addType("月度会员（演示）")
-            val year=repo.addType("年度会员（演示）")
-            repo.importCodes(month.key,"QA-B20-MONTH-A\nQA-B20-MONTH-B",System.currentTimeMillis()+86_400_000)
-            repo.importCodes(year.key,"QA-B20-YEAR-A")
+            val month=repo.addType("月度会员")
+            val year=repo.addType("年度会员")
+            repo.importCodes(month.key,(1..18).joinToString("\n") { "QA-B20-MONTH-${it.toString().padStart(2,'0')}" },System.currentTimeMillis()+86_400_000)
+            repo.importCodes(year.key,(1..8).joinToString("\n") { "QA-B20-YEAR-$it" })
             repo.deliver(year.key)
-            repo.saveQuickSnippet(null,"售后说明（演示）","使用中遇到问题，请发送截图，我会帮你核对。")
+            val pinned=repo.saveQuickSnippet(null,"售后回复","使用中遇到问题，请发送截图，\n我会帮你核对。")
+            repo.setQuickSnippetPinned(pinned,true)
+            val image=android.graphics.Bitmap.createBitmap(120,80,android.graphics.Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.rgb(38,98,73)) }
+            val bytes=java.io.ByteArrayOutputStream().apply { image.compress(android.graphics.Bitmap.CompressFormat.PNG,100,this) }.toByteArray()
+            image.recycle()
+            val imageName=app.imageStore.importStream(bytes.inputStream(),true)
+            try { repo.saveQuickSnippet(null,"兑换教程","打开兑换页面，粘贴卡密后确认。",org.json.JSONArray(listOf(imageName)).toString()) }
+            finally { app.imageStore.unpin(listOf(imageName)) }
+            repo.saveTemplate(month.key,"月度会员模板","卡密：{card_code}\n使用方法：{tutorial_link}\n\n{disclaimer}","example.com/tutorial","请核对类型后兑换，卡密请妥善保管。")
             app.prefs.selectedType=month.key
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 for ((theme,mode) in listOf("light" to AppCompatDelegate.MODE_NIGHT_NO,"dark" to AppCompatDelegate.MODE_NIGHT_YES)) {

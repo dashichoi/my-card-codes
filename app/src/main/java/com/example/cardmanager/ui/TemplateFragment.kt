@@ -50,6 +50,7 @@ class TemplateFragment : Fragment(R.layout.fragment_template) {
     private var syncing = false
     private var busy = false
     private var pendingBodyResult: Bundle? = null
+    private var editorLayoutListener: android.view.ViewTreeObserver.OnGlobalLayoutListener? = null
     private val shared get() = rows.firstOrNull { it.type == TemplatePolicy.SHARED }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -75,6 +76,8 @@ class TemplateFragment : Fragment(R.layout.fragment_template) {
                 }
             })
         }
+        editorLayoutListener = android.view.ViewTreeObserver.OnGlobalLayoutListener { revealFocusedField() }
+        editorLayoutListener?.let { view.viewTreeObserver.addOnGlobalLayoutListener(it) }
         binding.btnSave.setOnClickListener { confirmSave() }
         childFragmentManager.setFragmentResultListener(TemplateBodyEditorDialog.RESULT, viewLifecycleOwner) { _, result ->
             pendingBodyResult = result
@@ -110,6 +113,8 @@ class TemplateFragment : Fragment(R.layout.fragment_template) {
         super.onSaveInstanceState(outState)
     }
     override fun onDestroyView() {
+        editorLayoutListener?.let { listener -> _binding?.root?.viewTreeObserver?.takeIf { it.isAlive }?.removeOnGlobalLayoutListener(listener) }
+        editorLayoutListener = null
         pendingDraft = draft(); fields = emptyList(); _binding = null
         super.onDestroyView()
     }
@@ -132,7 +137,9 @@ class TemplateFragment : Fragment(R.layout.fragment_template) {
         if (_binding == null) return
         syncTabs(); fields = emptyList()
         binding.templateTabs.isVisible = !managementHome
+        binding.templateSaveState.isVisible = !managementHome
         val body = binding.templateBody
+        body.setPadding(dp(20), dp(if (managementHome) 0 else 20), dp(20), dp(20))
         body.removeAllViews(); binding.editorScroll.scrollTo(0, 0); binding.btnSave.isVisible = false
         binding.templateSaveState.text = "统一管理，按需不同"
         if (managementHome) { baseTemplate = null; renderManagementHome(body); return }
@@ -180,32 +187,81 @@ class TemplateFragment : Fragment(R.layout.fragment_template) {
             if (child is MaterialButton) {
                 child.backgroundTintList = android.content.res.ColorStateList.valueOf(color(R.color.surface_card))
                 child.setTextColor(color(R.color.brand))
+                child.cornerRadius = dp(10)
+                child.insetTop = 0; child.insetBottom = 0
+                child.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(48)).apply {
+                    gravity = android.view.Gravity.START; topMargin = dp(12)
+                }
             } else if (child is TextView) child.setTextColor(color(R.color.on_primary))
         }
-        body.addView(label("按类型单独设置", 18f, true))
-        body.addView(button("查看全部类型设置  ›") {
+        val typeHeading = LinearLayout(requireContext()).apply { gravity = android.view.Gravity.CENTER_VERTICAL }
+        typeHeading.addView(label("按类型单独设置", 18f, true), LinearLayout.LayoutParams(0, -2, 1f))
+        typeHeading.addView(button("查看全部  ›") {
             managementHome = false; typeTab = true; editing = ""; render()
-        })
-        types.take(3).forEach { type ->
+        }, LinearLayout.LayoutParams(-2, -2))
+        body.addView(typeHeading)
+        types.take(2).forEach { type ->
             val row = rows.firstOrNull { it.type == type.key }
             val summary = if (row == null) "尚未设置" else listOf(
                 "正文" to row.inheritContent, "教程" to row.inheritTutorial, "声明" to row.inheritDisclaimer
             ).joinToString(" · ") { (name, follows) -> name + if (follows) "跟随" else "独立" }
             val inside = column().apply {
-                addView(label(type.name, 19f, true)); addView(label(summary, 13f, secondary = true))
-                addView(button("配置 ${type.name}  ›") { switchType(type.key) })
+                orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
+                setPadding(dp(16), dp(10), dp(16), dp(10))
+                addView(LinearLayout(requireContext()).apply {
+                    orientation = LinearLayout.VERTICAL
+                    addView(label(type.name, 17f, true).apply {
+                        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(4) }
+                    })
+                    addView(label(summary, 12f, secondary = true).apply { layoutParams = LinearLayout.LayoutParams(-1, -2) })
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+                addView(android.widget.ImageView(requireContext()).apply {
+                    setImageResource(R.drawable.ic_chevron_right)
+                    imageTintList = android.content.res.ColorStateList.valueOf(color(R.color.brand))
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                }, LinearLayout.LayoutParams(dp(24), dp(24)).apply { leftMargin = dp(8) })
             }
-            body.addView(card(inside))
+            body.addView(card(inside).apply {
+                minimumHeight = dp(80); isClickable = true; isFocusable = true
+                contentDescription = "${type.name}，$summary，编辑"
+                setOnClickListener { switchType(type.key) }
+            })
         }
         body.addView(label("常用管理", 18f, true))
-        body.addView(button("类型管理  ·  新增、改名与停用") { (activity as? MainActivity)?.showTypeManagerDialog() })
-        body.addView(button("数据备份与恢复") { (activity as? MainActivity)?.showBackupDialog() })
-        body.addView(button("偏好设置与数据说明") {
-            MaterialAlertDialogBuilder(requireContext()).setTitle("偏好设置与数据说明")
-                .setMessage("取卡规则：先到期先出，无期限排在最后。\n外观：跟随系统。\n\n数据仅保存在本机，请定期导出完整备份。Gitee 同步只包含代码，不会备份手机卡密、记录、模板、快捷内容和图片。\n\n合并保留本机数据；覆盖恢复会替换本机数据，建议先导出备份。")
-                .setPositiveButton("了解", null).setNeutralButton("关于应用") { _, _ -> (activity as? MainActivity)?.showAbout() }.show()
-        })
+        val utilities = android.widget.GridLayout(requireContext()).apply { columnCount = 2 }
+        fun utility(title: String, detail: String, icon: Int, action: () -> Unit) {
+            val content = column().apply {
+                setPadding(dp(16), dp(14), dp(16), dp(14))
+                addView(android.widget.ImageView(requireContext()).apply {
+                    setImageResource(icon)
+                    imageTintList = android.content.res.ColorStateList.valueOf(color(R.color.brand))
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                }, LinearLayout.LayoutParams(dp(22), dp(22)))
+                addView(label(title, 15f, true).apply {
+                    layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8); bottomMargin = dp(4) }
+                })
+                addView(label(detail, 12f, secondary = true).apply { layoutParams = LinearLayout.LayoutParams(-1, -2) })
+            }
+            utilities.addView(card(content).apply {
+                layoutParams = android.widget.GridLayout.LayoutParams().apply {
+                    width = 0; columnSpec = android.widget.GridLayout.spec(android.widget.GridLayout.UNDEFINED, 1f)
+                    setMargins(dp(3), dp(6), dp(3), 0)
+                }
+                minimumHeight = dp(110); isClickable = true; isFocusable = true
+                contentDescription = "$title，$detail"; setOnClickListener { action() }
+            })
+        }
+        utility("类型管理", "新增、改名与停用", R.drawable.ic_nav_inventory) { (activity as? MainActivity)?.showTypeManagerDialog() }
+        utility("数据备份与恢复", "建议导入后备份", R.drawable.ic_download) { (activity as? MainActivity)?.showBackupDialog() }
+        utility("偏好设置与数据说明", "取卡与系统外观", R.drawable.ic_nav_template) { showDataPreferences() }
+        utility("关于应用", "版本与离线存储", R.drawable.ic_check) { (activity as? MainActivity)?.showAbout() }
+        body.addView(utilities)
         body.addView(label("手机业务数据需单独备份，不随 Gitee 同步", 13f, secondary = true))
+    }
+    private fun showDataPreferences() {
+        MaterialAlertDialogBuilder(requireContext()).setTitle("偏好设置与数据说明")
+            .setMessage("取卡规则：先到期先出，无期限排在最后。\n外观：跟随系统。\n\n数据仅保存在本机，请定期导出完整备份。Gitee 只同步代码，不会备份手机卡密、记录、模板、快捷内容和图片。\n\n合并保留本机数据；覆盖恢复会替换本机数据，建议先导出备份。")
+            .setPositiveButton("了解", null).show()
     }
     private fun renderEditor(value: CardTemplate) {
         val body = binding.templateBody
@@ -259,6 +315,27 @@ class TemplateFragment : Fragment(R.layout.fragment_template) {
             })
         }
     }
+    /** Focus can change while the IME is already open, without a new inset dispatch. */
+    private fun revealFocusedField() {
+        val ui = _binding ?: return
+        if (isHidden) return
+        val input = ui.root.findFocus() as? EditText ?: return
+        if (!input.isShown) return
+        val insets = androidx.core.view.ViewCompat.getRootWindowInsets(ui.root) ?: return
+        if (!insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime())) return
+        val inputPosition = IntArray(2).also { input.getLocationOnScreen(it) }
+        val scrollPosition = IntArray(2).also { ui.editorScroll.getLocationOnScreen(it) }
+        val decor = requireActivity().window.decorView
+        val decorPosition = IntArray(2).also { decor.getLocationOnScreen(it) }
+        val keyboardTop = decorPosition[1] + decor.height - insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime()).bottom
+        val bottom = minOf(scrollPosition[1] + ui.editorScroll.height, keyboardTop) - dp(8)
+        val delta = when {
+            inputPosition[1] + input.height > bottom -> inputPosition[1] + input.height - bottom
+            inputPosition[1] < scrollPosition[1] -> inputPosition[1] - scrollPosition[1]
+            else -> 0
+        }
+        if (delta != 0) ui.editorScroll.scrollBy(0, delta)
+    }
     private inner class FieldEditor(title: String, raw: String, private val inherited: String?, follow: Boolean, common: Boolean, multiline: Boolean) {
         private val isBody = title == "文案内容"
         private var ownValue = raw
@@ -274,6 +351,7 @@ class TemplateFragment : Fragment(R.layout.fragment_template) {
             setPadding(dp(12), dp(12), dp(12), dp(12)); setBackgroundResource(R.drawable.bg_input)
             isEnabled = !following; alpha = if (following) 0.65f else 1f
             importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO; contentDescription = title
+            setOnFocusChangeListener { _, focused -> if (focused) post { revealFocusedField() } }
         }
         private val status = label(if (following) "跟随通用 · 通用修改后自动生效" else if (common) "统一内容" else "单独设置 · 不随通用修改", 12f, secondary = true)
         private val sample = label("", 16f)

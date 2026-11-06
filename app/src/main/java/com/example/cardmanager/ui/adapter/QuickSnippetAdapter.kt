@@ -10,7 +10,8 @@ import androidx.recyclerview.widget.RecyclerView
 import com.example.cardmanager.R
 import com.example.cardmanager.data.QuickSnippet
 import com.example.cardmanager.databinding.ItemQuickSnippetBinding
-import com.example.cardmanager.util.Formatters
+import com.example.cardmanager.util.ImageStore
+import coil.load
 
 class QuickSnippetAdapter(
     private val onOpen: (QuickSnippet) -> Unit,
@@ -21,6 +22,13 @@ class QuickSnippetAdapter(
 
     class VH(val binding: ItemQuickSnippetBinding) : RecyclerView.ViewHolder(binding.root)
 
+    override fun onCurrentListChanged(previousList: MutableList<QuickSnippet>, currentList: MutableList<QuickSnippet>) {
+        super.onCurrentListChanged(previousList, currentList)
+        // Section labels depend on the preceding row, even when that row's content is unchanged.
+        // DiffUtil moves alone do not rebind neighbours after pin/unpin or filtering.
+        if (currentList.isNotEmpty()) notifyItemRangeChanged(0, currentList.size)
+    }
+
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
         val binding = ItemQuickSnippetBinding.inflate(LayoutInflater.from(parent.context), parent, false)
         return VH(binding)
@@ -29,6 +37,8 @@ class QuickSnippetAdapter(
     override fun onBindViewHolder(holder: VH, position: Int) {
         val item = getItem(position)
         val b = holder.binding
+        b.sectionHeading.isVisible = position == 0 || getItem(position - 1).isPinned != item.isPinned
+        b.sectionHeading.text = if (item.isPinned) "常用内容" else "最近使用"
         val displayTitle = item.displayTitle()
         val flattened = item.content.trim().replace(Regex("\\s+"), " ")
         // 没填标题时，列表标题就是正文首行，正文预览里就不再重复这一行
@@ -41,11 +51,12 @@ class QuickSnippetAdapter(
         b.title.text = displayTitle
         b.content.text = preview
         b.content.isVisible = preview.isNotEmpty()
-        b.meta.text = b.root.context.getString(
-            R.string.quick_updated,
-            Formatters.friendlyTime(item.updatedAt)
-        ) + " · " + b.root.context.getString(R.string.quick_item_hint)
-        if (item.imageNames().isNotEmpty()) b.meta.text = "${item.imageNames().size} 张图片 · ${b.meta.text}"
+        val images = item.imageNames()
+        b.imagePreview.isVisible = images.isNotEmpty()
+        b.thumbnail.load(images.firstOrNull()?.let { ImageStore(b.root.context).file(it) })
+        b.imageSummary.text = "${images.size} 张图片 · 点击查看"
+        b.imagePreview.setOnClickListener { onOpen(item) }
+        b.meta.text = if (images.isEmpty()) "文字 · 已保存" else "图文 · 已保存"
         if (item.isPinned) b.meta.text = b.root.context.getString(R.string.quick_pinned) + " · " + b.meta.text
         b.btnPin.contentDescription = b.root.context.getString(if (item.isPinned) R.string.quick_unpin else R.string.quick_pin)
         b.btnPin.imageTintList = ContextCompat.getColorStateList(b.root.context,

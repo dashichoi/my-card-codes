@@ -112,7 +112,7 @@
         <com.google.android.material.tabs.TabLayout
             android:id="@+id/statusTabs" android:layout_width="match_parent" android:layout_height="48dp"
             android:layout_marginTop="8dp" android:background="@color/surface"
-            app:tabSelectedTextColor="@color/brand" app:tabIndicatorColor="@color/brand" />
+            app:tabSelectedTextColor="@color/brand" app:tabIndicatorHeight="0dp" app:tabIndicatorColor="@android:color/transparent" app:tabRippleColor="@android:color/transparent" />
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnDateFilter" style="@style/Widget.Material3.Button.TextButton"
             android:layout_width="wrap_content" android:layout_height="48dp" android:text="全部日期 ▾" />

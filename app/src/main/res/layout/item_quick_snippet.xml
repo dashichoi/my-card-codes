@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
- xmlns:app="http://schemas.android.com/apk/res-auto" style="@style/Widget.CardManager.Card"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+ <TextView android:id="@+id/sectionHeading" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="5dp" android:layout_marginBottom="10dp" android:textSize="16sp" android:textStyle="bold" android:textColor="@color/text_primary"/>
+<com.google.android.material.card.MaterialCardView style="@style/Widget.CardManager.Card"
  android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="12dp" app:cardCornerRadius="16dp">
  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp">
   <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
@@ -9,6 +10,10 @@
    <ImageButton android:id="@+id/btnEdit" android:layout_width="48dp" android:layout_height="48dp" android:background="?attr/selectableItemBackgroundBorderless" android:contentDescription="@string/quick_edit" android:src="@drawable/ic_edit" app:tint="@color/brand"/>
   </LinearLayout>
   <TextView android:id="@+id/content" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:maxLines="3" android:ellipsize="end" android:lineSpacingMultiplier="1.25" android:textColor="@color/text_secondary" android:textSize="14sp"/>
+  <LinearLayout android:id="@+id/imagePreview" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="72dp" android:layout_marginTop="10dp" android:background="@drawable/bg_input" android:padding="10dp" android:gravity="center_vertical" android:visibility="gone">
+   <ImageView android:id="@+id/thumbnail" android:layout_width="56dp" android:layout_height="52dp" android:scaleType="centerCrop" android:contentDescription="图片预览"/>
+   <TextView android:id="@+id/imageSummary" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="12dp" android:textSize="13sp" android:textColor="@color/text_primary"/>
+  </LinearLayout>
   <TextView android:id="@+id/meta" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:textColor="@color/text_secondary" android:textSize="12sp"/>
   <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp">
    <com.google.android.material.button.MaterialButton android:id="@+id/btnCopyText" style="@style/Widget.CardManager.Button.Tonal" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:minHeight="48dp" android:text="复制文字" android:textSize="13sp" app:icon="@drawable/ic_copy"/>
@@ -16,3 +21,4 @@
   </LinearLayout>
  </LinearLayout>
 </com.google.android.material.card.MaterialCardView>
+</LinearLayout>

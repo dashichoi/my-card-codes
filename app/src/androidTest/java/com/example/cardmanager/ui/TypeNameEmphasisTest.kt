@@ -53,7 +53,7 @@ class TypeNameEmphasisTest {
         }
     }
 
-    @Test fun inventoryNameIsLargeAndSelectionHasDistinctBackground() {
+    @Test fun inventoryCurrentTypeIsLargeAndSearchEntryIsExplicit() {
         val i = InstrumentationRegistry.getInstrumentation()
         val activity = i.startActivitySync(Intent(i.targetContext, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
@@ -62,25 +62,25 @@ class TypeNameEmphasisTest {
             var ready = false
             for (attempt in 0 until 60) {
                 i.runOnMainSync {
-                    ready = (activity.findViewById<LinearLayout>(R.id.typeTabRow)?.childCount ?: 0) >= 2
+                    ready = activity.supportFragmentManager.findFragmentByTag("tab_inventory")?.view
+                        ?.findViewById<TextView>(R.id.currentTypeName)?.text?.isNotBlank() == true
                 }
                 if (ready) break
                 Thread.sleep(100)
             }
-            assertTrue("Inventory tabs ready", ready)
+            assertTrue("Current type picker ready", ready)
             i.runOnMainSync {
-                val row = activity.findViewById<LinearLayout>(R.id.typeTabRow)
-                val selected = (0 until row.childCount).map { row.getChildAt(it) as LinearLayout }
-                    .first { it.isSelected }
-                val titleRow = selected.getChildAt(0) as LinearLayout
-                val title = titleRow.getChildAt(0) as TextView
-                val count = titleRow.getChildAt(1) as TextView
+                val root = activity.supportFragmentManager.findFragmentByTag("tab_inventory")!!.requireView()
+                val selected = root.findViewById<View>(R.id.typePicker)
+                val title = root.findViewById<TextView>(R.id.currentTypeName)
+                val count = root.findViewById<TextView>(R.id.currentTypeCount)
                 val scaled = activity.resources.displayMetrics.scaledDensity
                 assertTrue("Inventory name must be at least 18sp", title.textSize / scaled >= 17.9f)
                 assertTrue(title.textSize >= count.textSize * 1.5f)
-                assertTrue(count.textSize / scaled <= 11.1f)
+                assertTrue(count.textSize / scaled <= 12.1f)
                 assertTrue(selected.minimumHeight >= (48 * activity.resources.displayMetrics.density).toInt())
-                assertTrue("Selection changes background", selected.background.isStateful)
+                assertTrue(selected.isClickable)
+                assertTrue(selected.contentDescription.contains("搜索"))
             }
         } finally {
             i.runOnMainSync { activity.finish() }

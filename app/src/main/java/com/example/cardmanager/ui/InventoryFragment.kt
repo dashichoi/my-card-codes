@@ -45,7 +45,6 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
     }
 
     private lateinit var adapter: CardCodeAdapter
-    private var typeScroller: SelectedTypeScroller? = null
     private var filterDialog: AlertDialog? = null
     private val compact: Boolean get() = resources.configuration.let {
         it.orientation == Configuration.ORIENTATION_LANDSCAPE || (it.screenHeightDp < 650 && it.fontScale > 1.15f)
@@ -81,12 +80,38 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         _binding = FragmentInventoryBinding.bind(view)
-        typeScroller = SelectedTypeScroller(binding.typeTabScroll, binding.typeTabRow)
+        binding.btnImportFile.isVisible = false // TXT remains in the overflow menu.
+        (binding.btnBulk.parent as ViewGroup).removeView(binding.btnBulk)
+        binding.advancedFilters.addView(binding.btnBulk)
+        binding.btnBulk.textSize = 13f
+        listOf("" to "全部", CardStatus.UNUSED to "待取出", CardStatus.GENERATED to "待确认", CardStatus.SHIPPED to "已发货", CardStatus.EXPIRED to "过期").forEach { (key, label) ->
+            binding.statusPills.addView(com.google.android.material.button.MaterialButton(requireContext()).apply {
+                tag = key
+                text = label
+                textSize = 12f
+                minWidth = 0
+                minimumWidth = 0
+                insetTop = (5 * resources.displayMetrics.density).toInt()
+                insetBottom = insetTop
+                cornerRadius = (24 * resources.displayMetrics.density).toInt()
+                setPadding((12 * resources.displayMetrics.density).toInt(), 0, (12 * resources.displayMetrics.density).toInt(), 0)
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, (48 * resources.displayMetrics.density).toInt()).apply { marginEnd = (5 * resources.displayMetrics.density).toInt() }
+                setOnClickListener { viewModel.filter(status = key) }
+            })
+        }
+        childFragmentManager.setFragmentResultListener(TypePickerDialog.RESULT, viewLifecycleOwner) { _, result ->
+            val selected = result.getString("type") ?: return@setFragmentResultListener
+            if (selected != viewModel.uiState.value.type) viewModel.selectType(selected)
+        }
+        binding.typePicker.setOnClickListener {
+            if (childFragmentManager.findFragmentByTag("type-picker") == null) {
+                TypePickerDialog.newInstance(viewModel.uiState.value.type).show(childFragmentManager, "type-picker")
+            }
+        }
         if (compact) {
             binding.subtitle.isVisible = false
             binding.resultSummary.isVisible = false
             binding.filterPanel.isVisible = false
-            binding.btnBulk.isVisible = false
             binding.btnImportFile.isVisible = false
             binding.btnFilters.isVisible = true
             binding.inventoryTitle.textSize = 22f
@@ -146,25 +171,13 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
         super.onDestroyView()
         binding.list.adapter = null
         _binding = null
-        typeScroller = null
     }
 
     override fun onHiddenChanged(hidden: Boolean) {
         super.onHiddenChanged(hidden)
         if (!hidden && _binding != null) {
             viewModel.selectType((requireActivity().application as CardManagerApp).prefs.selectedType)
-            binding.typeTabRow.post { if (_binding != null) revealType(true) }
         }
-    }
-
-    override fun onResume() {
-        super.onResume()
-        if (_binding != null && !isHidden) revealType(true)
-    }
-
-    private fun revealType(force: Boolean = false) {
-        val state = viewModel.uiState.value
-        typeScroller?.reveal(state.type, state.types.map { it.key }, force)
     }
 
     fun selectType(type: String) {
@@ -174,22 +187,7 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
     private fun render(state: InventoryUiState) {
         val activeFilters = listOf(state.filter.query, state.filter.status, state.filter.expiry, state.filter.batch).count { it.isNotBlank() }
         binding.btnFilters.text = if (activeFilters == 0) "搜索 / 筛选" else "筛选 ($activeFilters)"
-        // 类型 tab 横向滚动，数量动态
-        val row = binding.typeTabRow
-        val keys = state.types.map { it.key }
-        val rebuild = row.children.map { it.tag as? String }.toList() != keys
-        if (rebuild) row.removeAllViews()
-        state.types.forEachIndexed { index, entity ->
-            if (rebuild) {
-                row.addView(com.example.cardmanager.ui.view.TypeTabView(requireContext()).apply {
-                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-                    setOnClickListener { viewModel.selectType(entity.key) }
-                })
-            }
-            (row.getChildAt(index) as com.example.cardmanager.ui.view.TypeTabView).bind(
-                entity.key, entity.name, state.count(entity.key, CardStatus.UNUSED), entity.key == state.type)
-        }
-        typeScroller?.reveal(state.type, keys)
+        binding.typePicker.bind(state.typeName(state.type), state.count(state.type, CardStatus.UNUSED))
 
         binding.statUnused.statNumber.text = state.count(state.type, CardStatus.UNUSED).toString()
         binding.statGenerated.statNumber.text = state.count(state.type, CardStatus.GENERATED).toString()
@@ -221,6 +219,16 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
         }) + " ▾"
         binding.filterBatch.text = when (state.filter.batch) { "" -> "按批次 ▾"; InventoryFilter.LEGACY_BATCH -> "未分批 ▾"; else -> "已选批次 ▾" }
         binding.resultSummary.text = "当前类型 ${state.codes.size} 张 · 符合筛选 ${state.matchingCodes.size} 张"
+        binding.resultSummary.text = "${state.count(state.type, CardStatus.UNUSED)} 待取出    ${state.count(state.type, CardStatus.GENERATED)} 待确认    ${state.count(state.type, CardStatus.SHIPPED)} 已发货    ${state.count(state.type, CardStatus.EXPIRED)} 过期"
+        binding.statusPills.children.forEach { view ->
+            val button = view as com.google.android.material.button.MaterialButton
+            val key = button.tag as String
+            val label = when (key) { CardStatus.UNUSED -> "待取出"; CardStatus.GENERATED -> "待确认"; CardStatus.SHIPPED -> "已发货"; CardStatus.EXPIRED -> "过期"; else -> "全部" }
+            button.text = if (key.isEmpty()) label else "$label ${state.count(state.type, key)}"
+            button.isSelected = key == state.filter.status
+            button.backgroundTintList = ContextCompat.getColorStateList(requireContext(), if (button.isSelected) R.color.brand else R.color.surface_card)
+            button.setTextColor(ContextCompat.getColor(requireContext(), if (button.isSelected) R.color.on_primary else R.color.text_secondary))
+        }
         adapter.submitList(state.matchingCodes)
         val empty = state.matchingCodes.isEmpty()
         binding.emptyState.isVisible = empty

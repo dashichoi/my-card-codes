@@ -36,7 +36,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="5dp"
-                android:text="@string/deliver_subtitle" />
+                android:visibility="gone" android:text="@string/deliver_subtitle" />
         </LinearLayout>
 
         <ImageButton
@@ -67,22 +67,14 @@
             android:paddingBottom="12dp">
 
             <!-- 类型卡：数量不定，横向滚动，代码动态生成 -->
-            <HorizontalScrollView
-                android:id="@+id/typeCardScroll"
+            <com.example.cardmanager.ui.view.CurrentTypeView
+                android:id="@+id/typePicker"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:fillViewport="true"
-                android:scrollbars="none">
-
-                <LinearLayout
-                    android:id="@+id/typeCardRow"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal" />
-            </HorizontalScrollView>
+                android:layout_height="wrap_content" />
 
             <TextView
                 android:id="@+id/queueStep"
+                android:visibility="gone"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
@@ -95,7 +87,7 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
+                android:layout_marginTop="8dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
@@ -105,34 +97,8 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:textColor="@color/text_primary"
-                    android:textSize="13sp"
+                    android:textSize="16sp"
                     android:textStyle="bold" />
-
-                <LinearLayout
-                    android:id="@+id/btnEditTemplate"
-                    android:layout_width="wrap_content"
-                    android:layout_height="40dp"
-                    android:background="?attr/selectableItemBackground"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:paddingStart="8dp"
-                    android:paddingEnd="4dp">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/deliver_edit_template"
-                        android:textColor="@color/brand"
-                        android:textSize="12sp" />
-
-                    <ImageView
-                        android:layout_width="14dp"
-                        android:layout_height="14dp"
-                        android:contentDescription="@null"
-                        android:src="@drawable/ic_chevron_right"
-                        app:tint="@color/brand" />
-                </LinearLayout>
-            </LinearLayout>
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnChooseCard"
@@ -141,28 +107,36 @@
                 android:layout_height="wrap_content"
                 android:layout_gravity="end"
                 android:minHeight="48dp"
-                android:text="选择卡密" />
+                android:text="指定卡密" />
+            </LinearLayout>
 
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent" android:layout_height="wrap_content"
                 app:cardBackgroundColor="@color/surface_card" app:cardCornerRadius="20dp"
                 app:cardElevation="0dp" app:strokeColor="@color/outline" app:strokeWidth="1dp">
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:orientation="vertical" android:padding="20dp">
+                    android:orientation="vertical" android:padding="18dp">
+                    <LinearLayout android:id="@+id/ticketMetaRow" android:layout_width="match_parent"
+                        android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" />
                     <TextView android:id="@+id/ticketType" android:layout_width="match_parent"
-                        android:layout_height="wrap_content" android:textColor="@color/brand" android:textSize="14sp" />
+                        android:layout_height="wrap_content" android:textColor="@color/text_secondary" android:textSize="13sp" />
                     <TextView android:id="@+id/ticketCode" android:layout_width="match_parent"
                         android:layout_height="wrap_content" android:layout_marginTop="10dp"
                         android:fontFamily="monospace" android:textColor="@color/text_primary"
                         android:textSize="21sp" android:textStyle="bold" android:textIsSelectable="true" />
                     <TextView android:id="@+id/ticketExpiry" android:layout_width="match_parent"
-                        android:layout_height="wrap_content" android:layout_marginTop="12dp"
-                        android:textColor="@color/text_secondary" android:textSize="14sp" />
-                    <View android:layout_width="match_parent" android:layout_height="1dp"
-                        android:layout_marginTop="18dp" android:background="@color/outline" />
-                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-                        android:layout_marginTop="16dp" android:text="发货文案"
-                        android:textStyle="bold" android:textColor="@color/text_primary" android:textSize="16sp" />
+                        android:layout_height="wrap_content" android:layout_marginTop="10dp"
+                        android:textColor="@color/text_secondary" android:textSize="12sp" />
+                    <com.example.cardmanager.ui.view.TicketDividerView android:layout_width="match_parent" android:layout_height="12dp"
+                        android:layout_marginTop="12dp" android:layout_marginStart="-16dp" android:layout_marginEnd="-16dp" />
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="48dp"
+                        android:orientation="horizontal" android:gravity="center_vertical">
+                        <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                            android:text="发货文案" android:textStyle="bold" android:textColor="@color/text_primary" android:textSize="15sp" />
+                        <com.google.android.material.button.MaterialButton android:id="@+id/btnEditTemplate"
+                            style="@style/Widget.Material3.Button.TextButton" android:layout_width="wrap_content"
+                            android:layout_height="48dp" android:text="编辑模板" android:textSize="13sp" />
+                    </LinearLayout>
             <!-- 文案预览 -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/previewCard"
@@ -176,7 +150,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:paddingTop="12dp" android:paddingBottom="0dp">
+                    android:paddingTop="0dp" android:paddingBottom="0dp">
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -187,6 +161,7 @@
 
                         <TextView
                             android:id="@+id/previewMeta"
+                            android:visibility="gone"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
@@ -205,7 +180,7 @@
                             android:paddingBottom="3dp"
                             android:text="@string/deliver_tag_example"
                             android:textColor="@color/brand_text_muted"
-                            android:textSize="10sp"
+                            android:textSize="12sp"
                             android:textStyle="bold" />
                     </LinearLayout>
 
@@ -228,6 +203,10 @@
             </com.google.android.material.card.MaterialCardView>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
+            <TextView android:id="@+id/previewSafetyNote" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:layout_marginTop="12dp"
+                android:text="选卡不扣库存，确认取出才会预留这一张。" android:textSize="12sp"
+                android:textColor="@color/text_secondary" />
 
             <!-- 最近发货 -->
             <com.google.android.material.card.MaterialCardView
@@ -334,7 +313,7 @@
             android:layout_width="match_parent"
             android:layout_height="56dp"
             android:text="@string/deliver_generate"
-            app:icon="@drawable/ic_nav_deliver" />
+            app:icon="@drawable/ic_copy" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnMarkShipped"
