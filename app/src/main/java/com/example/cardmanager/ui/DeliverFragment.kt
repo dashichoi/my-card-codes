@@ -141,33 +141,21 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
     }
 
     private fun render(state: DeliverUiState) {
+        val density = resources.displayMetrics.density
         // 类型卡横向滚动，数量动态
         val row = binding.typeCardRow
         val keys = state.types.map { it.key }
         val rebuild = row.children.map { it.tag as? String }.toList() != keys
         if (rebuild) row.removeAllViews()
-        val density = resources.displayMetrics.density
         state.types.forEachIndexed { index, stat ->
             if (rebuild) {
-            val card = TypeCardView(requireContext())
-            card.tag = stat.key
-            val width = if (state.types.size <= 2) 0 else (172 * density).toInt()
-            val params = LinearLayout.LayoutParams(
-                if (width == 0) 0 else width,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply {
-                if (width == 0) weight = 1f
-                if (index > 0) marginStart = (12 * density).toInt()
+                row.addView(com.example.cardmanager.ui.view.TypeTabView(requireContext()).apply {
+                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                    setOnClickListener { viewModel.selectType(stat.key) }
+                })
             }
-            card.layoutParams = params
-            card.bind(stat.key, stat.name, stat.unused, stat.generated, stat.shipped, stat.key == state.type)
-            card.setOnClickListener { viewModel.selectType(stat.key) }
-            row.addView(card)
-            }
-            (row.getChildAt(index) as TypeCardView).apply {
-                bind(stat.key, stat.name, stat.unused, stat.generated, stat.shipped, stat.key == state.type)
-                isSelected = stat.key == state.type
-            }
+            (row.getChildAt(index) as com.example.cardmanager.ui.view.TypeTabView)
+                .bind(stat.key, stat.name, stat.unused, stat.key == state.type)
         }
         typeScroller?.reveal(state.type, keys)
 

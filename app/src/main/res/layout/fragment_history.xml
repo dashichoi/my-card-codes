@@ -39,6 +39,37 @@
         android:paddingEnd="20dp">
 
         <LinearLayout
+            android:id="@+id/pendingBanner"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:padding="12dp"
+            android:background="@drawable/bg_pending_banner"
+            android:visibility="gone">
+            <TextView
+                android:id="@+id/pendingSummary"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="wrap_content"
+                android:textColor="@color/amber_text"
+                android:textSize="14sp"
+                android:maxLines="3"
+                android:ellipsize="end"
+                android:accessibilityLiveRegion="polite" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnContinuePending"
+                style="@style/Widget.CardManager.Button.Outlined"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:layout_marginStart="8dp"
+                android:text="继续处理"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="44dp"
             android:background="@drawable/bg_search"

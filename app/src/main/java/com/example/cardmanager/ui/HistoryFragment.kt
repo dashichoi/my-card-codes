@@ -51,6 +51,20 @@ class HistoryFragment : Fragment(R.layout.fragment_history) {
             viewModel.setQuery(text?.toString().orEmpty())
         }
 
+        binding.btnContinuePending.setOnClickListener {
+            val state = viewModel.uiState.value
+            val pending = state.pendingRecords
+            if (pending.size == 1) showDetail(pending.first())
+            else if (pending.isNotEmpty()) {
+                MaterialAlertDialogBuilder(requireContext())
+                    .setTitle("选择待确认任务")
+                    .setItems(pending.map { "${state.typeNames[it.type] ?: it.type} · ${it.code}" }.toTypedArray()) { _, index ->
+                        // Read live state before presenting a task that may have completed elsewhere.
+                        viewModel.uiState.value.pendingRecords.firstOrNull { it.id == pending[index].id }?.let(::showDetail)
+                    }.setNegativeButton(R.string.cancel, null).show()
+            }
+        }
+
         binding.chips.setOnCheckedStateChangeListener { _, checkedIds ->
             val id = checkedIds.firstOrNull()
             viewModel.setTypeFilter(if (id == null) null else chipTypeKeys[id])
@@ -88,6 +102,14 @@ class HistoryFragment : Fragment(R.layout.fragment_history) {
 
     private fun render(state: HistoryUiState) {
         binding.subtitle.text = getString(R.string.history_subtitle, state.allCount)
+        binding.pendingBanner.isVisible = state.pendingRecords.isNotEmpty()
+        val pendingNames = state.pendingRecords.groupingBy { it.type }.eachCount().entries
+            .joinToString("，") { (type, count) -> "${state.typeNames[type] ?: type} $count 条" }
+        val pendingTitle = "${state.pendingRecords.size} 条发货待确认"
+        binding.pendingSummary.text = android.text.SpannableString("$pendingTitle\n$pendingNames").apply {
+            setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, pendingTitle.length,
+                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
 
         // chip 动态生成；数量没变但名字可能变，整体重建最简单可靠
         val group = binding.chips

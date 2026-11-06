@@ -33,7 +33,8 @@ data class HistoryUiState(
     val chips: List<TypeFilterChip> = emptyList(),
     val query: String = "",
     val typeFilter: String? = null,
-    val typeNames: Map<String, String> = emptyMap()
+    val typeNames: Map<String, String> = emptyMap(),
+    val pendingRecords: List<DeliveryRecord> = emptyList()
 )
 
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
@@ -73,7 +74,8 @@ class HistoryViewModel(app: Application) : AndroidViewModel(app) {
             chips = chips,
             query = q,
             typeFilter = validFilter,
-            typeNames = types.associate { it.key to it.name }
+            typeNames = types.associate { it.key to it.name },
+            pendingRecords = all.filter { it.status == com.example.cardmanager.data.DeliveryStatus.PENDING }
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HistoryUiState())
 

@@ -142,77 +142,15 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
         val keys = state.types.map { it.key }
         val rebuild = row.children.map { it.tag as? String }.toList() != keys
         if (rebuild) row.removeAllViews()
-        val density = resources.displayMetrics.density
-        val context = requireContext()
-        if (rebuild) state.types.forEach { entity ->
-            val tab = LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL
-                tag = entity.key
-                gravity = android.view.Gravity.CENTER
-                minimumHeight = (48 * density).toInt()
-                setPadding((16 * density).toInt(), (8 * density).toInt(), (16 * density).toInt(), 0)
-                val tv = android.util.TypedValue()
-                context.theme.resolveAttribute(android.R.attr.selectableItemBackground, tv, true)
-                foreground = ContextCompat.getDrawable(context, tv.resourceId)
-                setBackgroundResource(R.drawable.bg_type_tab)
-                isClickable = true
-                isFocusable = true
-                setOnClickListener { viewModel.selectType(entity.key) }
-            }
-            val selected = entity.key == state.type
-
-            val titleRow = LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = android.view.Gravity.CENTER_VERTICAL
-            }
-            val title = TextView(context).apply {
-                text = entity.name
-                textSize = 18f
-                maxWidth = (200 * density).toInt()
-                setTypeface(typeface, android.graphics.Typeface.BOLD)
-                setTextColor(ContextCompat.getColor(
-                    context, if (selected) R.color.brand_deep else R.color.text_primary))
-            }
-            val count = TextView(context).apply {
-                text = state.total(entity.key).toString()
-                textSize = 11f
-                typeface = android.graphics.Typeface.MONOSPACE
-                setTextColor(ContextCompat.getColor(
-                    context, if (selected) R.color.brand_text_muted else R.color.text_secondary))
-                setPadding((5 * density).toInt(), 0, 0, 0)
-            }
-            titleRow.addView(title)
-            titleRow.addView(count)
-
-            val indicator = View(context).apply {
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, (2.5 * density).toInt()
-                ).apply { topMargin = (8 * density).toInt() }
-                setBackgroundResource(R.drawable.bg_tab_indicator)
-                visibility = if (selected) View.VISIBLE else View.INVISIBLE
-            }
-
-            tab.addView(titleRow)
-            tab.addView(indicator)
-            row.addView(tab)
-        }
-
         state.types.forEachIndexed { index, entity ->
-            val tab = row.getChildAt(index) as LinearLayout
-            val titleRow = tab.getChildAt(0) as LinearLayout
-            val selected = entity.key == state.type
-            tab.isSelected = selected
-            (titleRow.getChildAt(0) as TextView).apply {
-                text = entity.name
-                setTextColor(ContextCompat.getColor(context,
-                    if (selected) R.color.brand_deep else R.color.text_primary))
+            if (rebuild) {
+                row.addView(com.example.cardmanager.ui.view.TypeTabView(requireContext()).apply {
+                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+                    setOnClickListener { viewModel.selectType(entity.key) }
+                })
             }
-            (titleRow.getChildAt(1) as TextView).apply {
-                text = state.total(entity.key).toString()
-                setTextColor(ContextCompat.getColor(context,
-                    if (selected) R.color.brand_text_muted else R.color.text_secondary))
-            }
-            tab.getChildAt(1).visibility = if (selected) View.VISIBLE else View.INVISIBLE
+            (row.getChildAt(index) as com.example.cardmanager.ui.view.TypeTabView).bind(
+                entity.key, entity.name, state.count(entity.key, CardStatus.UNUSED), entity.key == state.type)
         }
         typeScroller?.reveal(state.type, keys)
 

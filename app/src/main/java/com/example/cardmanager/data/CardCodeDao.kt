@@ -30,10 +30,10 @@ interface CardCodeDao {
     @Query("SELECT * FROM card_codes WHERE type = :type ORDER BY id DESC")
     fun observeByType(type: String): Flow<List<CardCode>>
 
-    @Query("SELECT * FROM card_codes WHERE type = :type AND status = 'UNUSED' AND (expiresAt IS NULL OR expiresAt > :now) ORDER BY id ASC LIMIT 1")
+    @Query("SELECT * FROM card_codes WHERE type = :type AND status = 'UNUSED' AND (expiresAt IS NULL OR expiresAt > :now) ORDER BY expiresAt IS NULL ASC, expiresAt ASC, importedAt ASC, id ASC LIMIT 1")
     suspend fun firstUnused(type: String, now: Long): CardCode?
 
-    @Query("SELECT * FROM card_codes WHERE type = :type AND status = 'UNUSED' ORDER BY id ASC")
+    @Query("SELECT * FROM card_codes WHERE type = :type AND status = 'UNUSED' ORDER BY expiresAt IS NULL ASC, expiresAt ASC, importedAt ASC, id ASC")
     fun observeUnusedCandidates(type: String): Flow<List<CardCode>>
 
     @Query("SELECT COUNT(*) FROM card_codes WHERE type = :type AND status = 'UNUSED' AND (expiresAt IS NULL OR expiresAt > :now)")
