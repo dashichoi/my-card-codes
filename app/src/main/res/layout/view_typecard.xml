@@ -20,23 +20,25 @@
             android:text="A"
             android:textColor="@color/text_secondary"
             android:textSize="12sp"
-            android:textStyle="bold" />
+            android:textStyle="bold"
+            android:visibility="gone" />
 
         <TextView
             android:id="@+id/typeName"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
             android:layout_weight="1"
+            android:minLines="2"
             android:text="@string/type_a"
-            android:textColor="@color/text_secondary"
-            android:textSize="12.5sp"
+            android:textColor="@color/text_primary"
+            android:textSize="20sp"
             android:textStyle="bold" />
 
         <ImageView
             android:id="@+id/tick"
             android:layout_width="18dp"
             android:layout_height="18dp"
+            android:layout_marginStart="6dp"
             android:contentDescription="@null"
             android:src="@drawable/ic_check"
             android:visibility="gone"
@@ -58,9 +60,8 @@
             android:fontFeatureSettings="'tnum'"
             android:includeFontPadding="false"
             android:text="0"
-            android:textColor="@color/text_primary"
-            android:textSize="36sp"
-            android:textStyle="bold" />
+            android:textColor="@color/text_secondary"
+            android:textSize="16sp" />
 
         <TextView
             android:id="@+id/countUnit"
@@ -69,7 +70,7 @@
             android:layout_marginStart="6dp"
             android:text="张待取出"
             android:textColor="@color/text_secondary"
-            android:textSize="11.5sp" />
+            android:textSize="12sp" />
     </LinearLayout>
 
     <TextView

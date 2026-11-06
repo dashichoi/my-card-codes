@@ -149,10 +149,12 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
                 orientation = LinearLayout.VERTICAL
                 tag = entity.key
                 gravity = android.view.Gravity.CENTER
+                minimumHeight = (48 * density).toInt()
                 setPadding((16 * density).toInt(), (8 * density).toInt(), (16 * density).toInt(), 0)
                 val tv = android.util.TypedValue()
                 context.theme.resolveAttribute(android.R.attr.selectableItemBackground, tv, true)
-                setBackgroundResource(tv.resourceId)
+                foreground = ContextCompat.getDrawable(context, tv.resourceId)
+                setBackgroundResource(R.drawable.bg_type_tab)
                 isClickable = true
                 isFocusable = true
                 setOnClickListener { viewModel.selectType(entity.key) }
@@ -165,10 +167,11 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
             }
             val title = TextView(context).apply {
                 text = entity.name
-                textSize = 13.5f
+                textSize = 18f
+                maxWidth = (200 * density).toInt()
                 setTypeface(typeface, android.graphics.Typeface.BOLD)
                 setTextColor(ContextCompat.getColor(
-                    context, if (selected) R.color.text_primary else R.color.text_secondary))
+                    context, if (selected) R.color.brand_deep else R.color.text_primary))
             }
             val count = TextView(context).apply {
                 text = state.total(entity.key).toString()
@@ -186,7 +189,7 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
                     LinearLayout.LayoutParams.MATCH_PARENT, (2.5 * density).toInt()
                 ).apply { topMargin = (8 * density).toInt() }
                 setBackgroundResource(R.drawable.bg_tab_indicator)
-                isVisible = selected
+                visibility = if (selected) View.VISIBLE else View.INVISIBLE
             }
 
             tab.addView(titleRow)
@@ -202,14 +205,14 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
             (titleRow.getChildAt(0) as TextView).apply {
                 text = entity.name
                 setTextColor(ContextCompat.getColor(context,
-                    if (selected) R.color.text_primary else R.color.text_secondary))
+                    if (selected) R.color.brand_deep else R.color.text_primary))
             }
             (titleRow.getChildAt(1) as TextView).apply {
                 text = state.total(entity.key).toString()
                 setTextColor(ContextCompat.getColor(context,
                     if (selected) R.color.brand_text_muted else R.color.text_secondary))
             }
-            tab.getChildAt(1).isVisible = selected
+            tab.getChildAt(1).visibility = if (selected) View.VISIBLE else View.INVISIBLE
         }
         typeScroller?.reveal(state.type, keys)
 

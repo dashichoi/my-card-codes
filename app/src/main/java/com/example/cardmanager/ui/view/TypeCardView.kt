@@ -2,7 +2,6 @@ package com.example.cardmanager.ui.view
 
 import android.content.Context
 import android.util.AttributeSet
-import android.util.TypedValue
 import android.view.LayoutInflater
 import androidx.core.content.ContextCompat
 import com.example.cardmanager.R
@@ -39,10 +38,7 @@ class TypeCardView @JvmOverloads constructor(
         cardElevation = 0f
         isClickable = true
         isFocusable = true
-        val tv = TypedValue()
-        if (context.theme.resolveAttribute(android.R.attr.selectableItemBackground, tv, true)) {
-            foreground = ContextCompat.getDrawable(context, tv.resourceId)
-        }
+        // 保留 MaterialCardView 自带前景，避免自定义 ripple 遮掉描边。
     }
 
     fun bind(
@@ -60,7 +56,7 @@ class TypeCardView @JvmOverloads constructor(
         binding.typeName.text = displayName
         binding.count.text = unused.toString()
         binding.sub.text = context.getString(R.string.deliver_type_counts, generated, shipped)
-        binding.tick.visibility = if (selected) VISIBLE else GONE
+        binding.tick.visibility = if (selected) VISIBLE else INVISIBLE
 
         val accent = if (isFirst) brand else indigo
         val accentContainer = if (isFirst) brandContainer else indigoContainer
@@ -69,7 +65,7 @@ class TypeCardView @JvmOverloads constructor(
         if (selected) {
             setCardBackgroundColor(accentContainer)
             strokeColor = accent
-            strokeWidth = (1.5f * density).toInt()
+            strokeWidth = (2f * density).toInt()
             binding.tick.imageTintList = android.content.res.ColorStateList.valueOf(accent)
             binding.typeName.setTextColor(accentText)
             binding.countUnit.setTextColor(accentText)
@@ -82,12 +78,12 @@ class TypeCardView @JvmOverloads constructor(
             setCardBackgroundColor(cardSurface)
             strokeColor = outline
             strokeWidth = density.toInt()
-            binding.typeName.setTextColor(textSecondary)
+            binding.typeName.setTextColor(textPrimary)
             binding.countUnit.setTextColor(textSecondary)
             binding.sub.setTextColor(textSecondary)
             binding.badge.backgroundTintList = android.content.res.ColorStateList.valueOf(surfaceContainer)
             binding.badge.setTextColor(textSecondary)
         }
-        binding.count.setTextColor(textPrimary)
+        binding.count.setTextColor(textSecondary)
     }
 }

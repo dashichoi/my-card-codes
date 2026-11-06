@@ -151,7 +151,7 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
             if (rebuild) {
             val card = TypeCardView(requireContext())
             card.tag = stat.key
-            val width = if (state.types.size <= 2) 0 else (148 * density).toInt()
+            val width = if (state.types.size <= 2) 0 else (172 * density).toInt()
             val params = LinearLayout.LayoutParams(
                 if (width == 0) 0 else width,
                 ViewGroup.LayoutParams.WRAP_CONTENT
