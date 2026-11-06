@@ -1,7 +1,11 @@
 package com.example.cardmanager.ui
 
 import android.os.Bundle
+import android.content.res.Configuration
 import android.view.View
+import android.view.ViewGroup
+import android.widget.ScrollView
+import androidx.appcompat.app.AlertDialog
 import android.widget.LinearLayout
 import android.widget.PopupMenu
 import android.widget.TextView
@@ -9,6 +13,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import androidx.core.view.children
+import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.Lifecycle
@@ -23,6 +28,8 @@ import com.example.cardmanager.data.CardStatus
 import com.example.cardmanager.databinding.FragmentInventoryBinding
 import com.example.cardmanager.ui.adapter.CardCodeAdapter
 import com.example.cardmanager.util.CardExpiry
+import com.example.cardmanager.util.ExpiryText
+import com.example.cardmanager.util.Formatters
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -39,6 +46,10 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
 
     private lateinit var adapter: CardCodeAdapter
     private var typeScroller: SelectedTypeScroller? = null
+    private var filterDialog: AlertDialog? = null
+    private val compact: Boolean get() = resources.configuration.let {
+        it.orientation == Configuration.ORIENTATION_LANDSCAPE || (it.screenHeightDp < 650 && it.fontScale > 1.15f)
+    }
 
     private val openTxtLauncher =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -71,9 +82,22 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         _binding = FragmentInventoryBinding.bind(view)
         typeScroller = SelectedTypeScroller(binding.typeTabScroll, binding.typeTabRow)
+        if (compact) {
+            binding.subtitle.isVisible = false
+            binding.resultSummary.isVisible = false
+            binding.filterPanel.isVisible = false
+            binding.btnBulk.isVisible = false
+            binding.btnImportFile.isVisible = false
+            binding.btnFilters.isVisible = true
+            binding.inventoryTitle.textSize = 22f
+            binding.inventoryHeader.setPadding(binding.inventoryHeader.paddingLeft, 0, binding.inventoryHeader.paddingRight, 0)
+            binding.fabImport.layoutParams = binding.fabImport.layoutParams.apply { height = (48 * resources.displayMetrics.density).toInt() }
+            binding.btnEmptyPaste.isVisible = false
+        }
+        binding.btnFilters.setOnClickListener { showCompactFilters() }
 
         adapter = CardCodeAdapter(
-            onClick = ::copyCode,
+            onClick = ::showCardDetail,
             onLongClick = { card, anchor -> showCodeMenu(card, anchor) }
         )
         binding.list.layoutManager = LinearLayoutManager(requireContext())
@@ -88,6 +112,15 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
         binding.btnImportFile.setOnClickListener { pickTxtFile() }
         binding.btnMore.setOnClickListener { showOverflowMenu(it) }
         binding.btnBulk.setOnClickListener { openBulkManager() }
+        binding.searchInput.setText(viewModel.searchQuery)
+        binding.searchInput.doAfterTextChanged { viewModel.filter(query = it?.toString().orEmpty()) }
+        binding.filterStatus.setOnClickListener { anchor ->
+            chooseFilter(anchor, listOf("" to "全部状态", CardStatus.UNUSED to "待取出", CardStatus.GENERATED to "待确认发货", CardStatus.SHIPPED to "已发货", CardStatus.EXPIRED to "已过期")) { viewModel.filter(status = it) }
+        }
+        binding.filterExpiry.setOnClickListener { anchor ->
+            chooseFilter(anchor, listOf("" to "全部有效期", "valid" to "未过期", "soon" to "24 小时内到期", "expired" to "已过期", "none" to "不设期限")) { viewModel.filter(expiry = it) }
+        }
+        binding.filterBatch.setOnClickListener { showBatchFilter(it) }
         childFragmentManager.setFragmentResultListener(CardImportDialog.RESULT, viewLifecycleOwner) { _, result ->
             handleEvent(InventoryEvent.Imported(com.example.cardmanager.repository.ImportOutcome(
                 result.getInt("added"), result.getInt("duplicates"), 0, 0)))
@@ -108,6 +141,8 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
     }
 
     override fun onDestroyView() {
+        filterDialog?.dismiss()
+        filterDialog = null
         super.onDestroyView()
         binding.list.adapter = null
         _binding = null
@@ -137,6 +172,8 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
     }
 
     private fun render(state: InventoryUiState) {
+        val activeFilters = listOf(state.filter.query, state.filter.status, state.filter.expiry, state.filter.batch).count { it.isNotBlank() }
+        binding.btnFilters.text = if (activeFilters == 0) "搜索 / 筛选" else "筛选 ($activeFilters)"
         // 类型 tab 横向滚动，数量动态
         val row = binding.typeTabRow
         val keys = state.types.map { it.key }
@@ -173,15 +210,92 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
                 if (expired > 0) " · 本类型已过期 ${expired} 张" else ""
         }
 
-        adapter.submitList(state.codes)
-        val empty = state.codes.isEmpty()
+        binding.filterStatus.text = (when (state.filter.status) {
+            CardStatus.GENERATED -> "待确认发货"
+            CardStatus.EXPIRED -> "已过期"
+            "" -> "全部状态"
+            else -> CardStatus.label(state.filter.status)
+        }) + " ▾"
+        binding.filterExpiry.text = (when (state.filter.expiry) {
+            "valid" -> "未过期"; "soon" -> "24 小时内到期"; "expired" -> "已过期"; "none" -> "不设期限"; else -> "全部有效期"
+        }) + " ▾"
+        binding.filterBatch.text = when (state.filter.batch) { "" -> "按批次 ▾"; InventoryFilter.LEGACY_BATCH -> "未分批 ▾"; else -> "已选批次 ▾" }
+        binding.resultSummary.text = "当前类型 ${state.codes.size} 张 · 符合筛选 ${state.matchingCodes.size} 张"
+        adapter.submitList(state.matchingCodes)
+        val empty = state.matchingCodes.isEmpty()
         binding.emptyState.isVisible = empty
         binding.listCard.isVisible = !empty
-        binding.fabImport.isVisible = !empty
+        binding.fabImport.isVisible = true
         binding.emptyTitle.text = getString(
             R.string.inventory_empty_title,
             state.typeName(state.type).ifBlank { state.type }
         )
+        if (empty && state.codes.isNotEmpty()) binding.emptyTitle.text = "没有符合当前筛选的卡密"
+    }
+
+    private fun chooseFilter(anchor: View, choices: List<Pair<String, String>>, selected: (String) -> Unit) {
+        PopupMenu(requireContext(), anchor).apply {
+            choices.forEachIndexed { index, pair -> menu.add(0, index, index, pair.second) }
+            setOnMenuItemClickListener { selected(choices[it.itemId].first); true }
+        }.show()
+    }
+
+    /** Reuse the real controls, including their live filters, without consuming the list viewport. */
+    private fun showCompactFilters() {
+        if (filterDialog != null) return
+        val panel = binding.filterPanel
+        val parent = panel.parent as ViewGroup
+        val index = parent.indexOfChild(panel)
+        val params = panel.layoutParams
+        parent.removeView(panel)
+        panel.isVisible = true
+        binding.resultSummary.isVisible = true
+        val scroll = ScrollView(requireContext()).apply {
+            val pad = (20 * resources.displayMetrics.density).toInt()
+            setPadding(pad, 0, pad, pad)
+            addView(panel, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        filterDialog = MaterialAlertDialogBuilder(requireContext())
+            .setTitle("搜索与筛选")
+            .setView(scroll)
+            .setPositiveButton("完成", null)
+            .setNeutralButton("重置全部", null)
+            .create().also { dialog ->
+                dialog.setOnDismissListener {
+                    scroll.removeView(panel)
+                    parent.addView(panel, index, params)
+                    panel.isVisible = false
+                    _binding?.resultSummary?.isVisible = false
+                    filterDialog = null
+                }
+                dialog.show()
+                dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                    viewModel.filter(query = "", status = "", expiry = "", batch = "")
+                    binding.searchInput.setText("")
+                }
+            }
+    }
+
+    private fun showBatchFilter(anchor: View) {
+        val groups = viewModel.uiState.value.codes.groupBy { it.importBatchId }
+            .entries.sortedByDescending { it.value.maxOfOrNull { card -> card.importedAt } ?: 0L }
+        val labels = groups.map { (batch, cards) ->
+            val title = if (batch == null) "未分批（旧数据）" else "${ExpiryText.format(cards.first().importedAt)} · ${batch.take(6)}"
+            val unused = cards.count { it.status == CardStatus.UNUSED }
+            val pending = cards.count { it.status == CardStatus.GENERATED }
+            (batch ?: InventoryFilter.LEGACY_BATCH) to "$title · 待取出 $unused / 待确认 $pending / 已发货 ${cards.count { it.status == CardStatus.SHIPPED }}"
+        }
+        chooseFilter(anchor, listOf("" to "全部批次") + labels) { viewModel.filter(batch = it) }
+    }
+
+    private fun showCardDetail(card: CardCode) {
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle("卡密详情 · ${viewModel.uiState.value.typeName(card.type)}")
+            .setMessage("${card.code}\n\n状态：${if (card.status == CardStatus.UNUSED && CardExpiry.isExpired(card.expiresAt)) "已过期" else if (card.status == CardStatus.GENERATED) "待确认发货" else CardStatus.label(card.status)}\n到期：${card.expiresAt?.let { ExpiryText.format(it) } ?: "不设期限"}\n导入：${ExpiryText.format(card.importedAt)}\n批次：${card.importBatchId ?: "未分批（旧数据）"}")
+            .setNegativeButton("关闭", null)
+            .setNeutralButton("复制卡密") { _, _ -> copyCode(card) }
+            .setPositiveButton("更多操作") { _, _ -> showCodeMenu(card, binding.btnMore) }
+            .show()
     }
 
     private fun showImportDialog(fileText: String? = null) {
@@ -252,8 +366,9 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
         val state = viewModel.uiState.value
         if (state.type.isBlank()) showMessage("请先选择卡密类型")
         else if (childFragmentManager.findFragmentByTag("inventory-bulk") == null) {
-            InventoryBulkDialog.newInstance(state.type, state.typeName(state.type))
-                .show(childFragmentManager, "inventory-bulk")
+            InventoryBulkDialog.newInstance(state.type, state.typeName(state.type)).apply {
+                requireArguments().putLongArray("scopeIds", state.matchingCodes.filter { it.status == CardStatus.UNUSED }.map { it.id }.toLongArray())
+            }.show(childFragmentManager, "inventory-bulk")
         }
     }
 

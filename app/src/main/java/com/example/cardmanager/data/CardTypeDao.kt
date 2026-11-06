@@ -12,6 +12,12 @@ interface CardTypeDao {
     @Query("SELECT * FROM card_types ORDER BY sortOrder ASC, createdAt ASC")
     fun observeAll(): Flow<List<CardTypeEntity>>
 
+    @Query("SELECT * FROM card_types WHERE isArchived = 0 ORDER BY sortOrder ASC, createdAt ASC")
+    fun observeActive(): Flow<List<CardTypeEntity>>
+
+    @Query("UPDATE card_types SET isArchived = :archived WHERE `key` = :key")
+    suspend fun setArchived(key: String, archived: Boolean): Int
+
     @Query("SELECT * FROM card_types ORDER BY sortOrder ASC, createdAt ASC")
     suspend fun getAll(): List<CardTypeEntity>
 

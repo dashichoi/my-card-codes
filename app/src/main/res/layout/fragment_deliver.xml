@@ -143,6 +143,26 @@
                 android:minHeight="48dp"
                 android:text="选择卡密" />
 
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                app:cardBackgroundColor="@color/surface_card" app:cardCornerRadius="20dp"
+                app:cardElevation="0dp" app:strokeColor="@color/outline" app:strokeWidth="1dp">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="vertical" android:padding="20dp">
+                    <TextView android:id="@+id/ticketType" android:layout_width="match_parent"
+                        android:layout_height="wrap_content" android:textColor="@color/brand" android:textSize="14sp" />
+                    <TextView android:id="@+id/ticketCode" android:layout_width="match_parent"
+                        android:layout_height="wrap_content" android:layout_marginTop="10dp"
+                        android:fontFamily="monospace" android:textColor="@color/text_primary"
+                        android:textSize="21sp" android:textStyle="bold" android:textIsSelectable="true" />
+                    <TextView android:id="@+id/ticketExpiry" android:layout_width="match_parent"
+                        android:layout_height="wrap_content" android:layout_marginTop="12dp"
+                        android:textColor="@color/text_secondary" android:textSize="14sp" />
+                    <View android:layout_width="match_parent" android:layout_height="1dp"
+                        android:layout_marginTop="18dp" android:background="@color/outline" />
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:layout_marginTop="16dp" android:text="发货文案"
+                        android:textStyle="bold" android:textColor="@color/text_primary" android:textSize="16sp" />
             <!-- 文案预览 -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/previewCard"
@@ -150,13 +170,13 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
-                app:cardCornerRadius="22dp">
+                app:cardElevation="0dp" app:strokeWidth="0dp" app:cardCornerRadius="0dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="16dp">
+                    android:paddingTop="12dp" android:paddingBottom="0dp">
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -204,6 +224,8 @@
                         android:textColor="@color/text_secondary"
                         android:textSize="10.5sp"
                         android:visibility="gone" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 

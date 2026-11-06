@@ -38,6 +38,9 @@ class TemplateBodyEditorTest {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
         try {
             instrumentation.runOnMainSync { activity.findViewById<View>(R.id.nav_template).performClick() }
+            val home = windowWithText("编辑通用模板")
+            assertTrue(home.findAccessibilityNodeInfosByText("编辑通用模板").first { it.isClickable }
+                .performAction(AccessibilityNodeInfo.ACTION_CLICK))
             windowWithText("编辑文案")
             instrumentation.runOnMainSync {
                 val sample = activity.findViewById<android.widget.TextView>(R.id.templateBodySample)

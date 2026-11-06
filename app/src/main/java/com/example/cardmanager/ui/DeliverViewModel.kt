@@ -42,6 +42,7 @@ data class DeliverUiState(
     val preview: TemplateRenderer.Rendered? = null,
     val currentRecord: DeliveryRecord? = null,
     val nextCard: CardCode? = null,
+    val reservedCard: CardCode? = null,
     val latestRecord: DeliveryRecord? = null,
     val busy: Boolean = false,
     val manualSelection: Boolean = false,
@@ -102,7 +103,8 @@ class DeliverViewModel(app: Application, private val saved: SavedStateHandle) : 
         val candidates: List<CardCode>,
         val latest: DeliveryRecord?,
         val busy: Boolean,
-        val selection: Pair<String, Long>?
+        val selection: Pair<String, Long>?,
+        val cards: List<CardCode>
     )
 
     // Scope all queue reads to one type so switching types cannot reuse another type's card.
@@ -114,7 +116,8 @@ class DeliverViewModel(app: Application, private val saved: SavedStateHandle) : 
         repository.observeAvailableCodes(type),
         repository.observeLatestRecord(type),
         busy,
-        selectedRequest
+        selectedRequest,
+        repository.observeCodes(type)
     ) { values: Array<Any?> ->
         @Suppress("UNCHECKED_CAST")
         Base(
@@ -126,7 +129,8 @@ class DeliverViewModel(app: Application, private val saved: SavedStateHandle) : 
             values[4] as List<CardCode>,
             values[5] as DeliveryRecord?,
             values[6] as Boolean,
-            values[7] as Pair<String, Long>?
+            values[7] as Pair<String, Long>?,
+            values[8] as List<CardCode>
         )
     } }
 
@@ -142,7 +146,7 @@ class DeliverViewModel(app: Application, private val saved: SavedStateHandle) : 
         val next = if (conflict) null else if (requested == null) base.candidates.firstOrNull()
             else base.candidates.firstOrNull { it.id == requested.second }
         val unavailable = current == null && requested != null && next == null
-        val preview = if (conflict) TemplateRenderer.Rendered("本次指定未执行，请先处理发送中的卡密", emptyList()) else current?.let {
+        val preview = if (conflict) TemplateRenderer.Rendered("本次指定未执行，请先处理待确认发货的卡密", emptyList()) else current?.let {
             TemplateRenderer.Rendered(it.content, listOf(TemplateRenderer.Segment(it.content)))
         } ?: template?.let { TemplateRenderer.render(it, next?.code ?: EXAMPLE_CODE) }
         val stats = base.types.map { entity ->
@@ -160,6 +164,7 @@ class DeliverViewModel(app: Application, private val saved: SavedStateHandle) : 
             preview = preview,
             currentRecord = current,
             nextCard = next,
+            reservedCard = base.cards.firstOrNull { it.id == current?.cardCodeId },
             latestRecord = base.latest,
             busy = base.busy,
             manualSelection = requested != null,

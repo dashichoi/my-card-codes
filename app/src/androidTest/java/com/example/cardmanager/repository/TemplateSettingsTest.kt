@@ -48,7 +48,7 @@ class TemplateSettingsTest {
         sqlite.execSQL("INSERT INTO delivery_records(cardCodeId,code,type,content,createdAt,status) VALUES(1,'LEGACY-CARD','A','历史原文',123,'SHIPPED')")
         sqlite.execSQL("INSERT INTO quick_snippets(title,content,createdAt,updatedAt,imagesJson,isPinned) VALUES('原快捷','快捷原文',123,123,'[]',1)")
         sqlite.version = 4; sqlite.close()
-        val db = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6).build()
+        val db = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6, AppDatabase.MIGRATION_6_7).build()
         try {
             val row = db.cardTemplateDao().get("A")!!
             assertEquals("保留 {card_code}", row.content)

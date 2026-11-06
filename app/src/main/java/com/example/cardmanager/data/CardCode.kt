@@ -31,7 +31,7 @@ object CardStatus {
 
     fun label(status: String): String = when (status) {
         UNUSED -> "待取出"
-        GENERATED -> "发送中"
+        GENERATED -> "待确认发货"
         SHIPPED -> "已发货"
         else -> status
     }
@@ -52,7 +52,8 @@ data class CardCode(
     val importedAt: Long = System.currentTimeMillis(),
     val usedAt: Long? = null,
     val shippedAt: Long? = null,
-    val expiresAt: Long? = null
+    val expiresAt: Long? = null,
+    val importBatchId: String? = null
 )
 
 /** 分组统计投影，不是表。 */

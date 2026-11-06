@@ -12,6 +12,7 @@
 
         <!-- 标题 -->
         <LinearLayout
+            android:id="@+id/inventoryHeader"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
@@ -28,6 +29,7 @@
                 android:orientation="vertical">
 
                 <TextView
+                    android:id="@+id/inventoryTitle"
                     style="@style/TextAppearance.CardManager.Title"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -41,6 +43,12 @@
                     android:layout_marginTop="5dp"
                     android:text="@string/inventory_subtitle_empty" />
             </LinearLayout>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnFilters"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content" android:layout_height="48dp"
+                android:text="搜索 / 筛选" android:visibility="gone" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnBulk"
@@ -95,11 +103,43 @@
                 android:layout_height="1dp"
                 android:background="@color/outline" />
 
+            <LinearLayout android:id="@+id/filterPanel" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:orientation="vertical">
+            <com.google.android.material.textfield.TextInputLayout
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="12dp" android:hint="搜索当前类型卡密"
+                app:boxBackgroundMode="outline" app:boxCornerRadiusTopStart="16dp"
+                app:boxCornerRadiusTopEnd="16dp" app:boxCornerRadiusBottomStart="16dp"
+                app:boxCornerRadiusBottomEnd="16dp" app:endIconMode="clear_text">
+                <com.google.android.material.textfield.TextInputEditText android:id="@+id/searchInput"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:minHeight="48dp" android:inputType="text" android:maxLines="1"
+                    android:textSize="15sp" />
+            </com.google.android.material.textfield.TextInputLayout>
+            <HorizontalScrollView android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:scrollbars="none">
+                <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+                    <com.google.android.material.button.MaterialButton android:id="@+id/filterStatus"
+                        style="@style/Widget.Material3.Button.TextButton" android:layout_width="wrap_content"
+                        android:layout_height="48dp" android:text="全部状态 ▾" />
+                    <com.google.android.material.button.MaterialButton android:id="@+id/filterExpiry"
+                        style="@style/Widget.Material3.Button.TextButton" android:layout_width="wrap_content"
+                        android:layout_height="48dp" android:text="有效期 ▾" />
+                    <com.google.android.material.button.MaterialButton android:id="@+id/filterBatch"
+                        style="@style/Widget.Material3.Button.TextButton" android:layout_width="wrap_content"
+                        android:layout_height="48dp" android:text="按批次 ▾" />
+                </LinearLayout>
+            </HorizontalScrollView>
+            <TextView android:id="@+id/resultSummary" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:textSize="13sp" android:textColor="@color/text_secondary" />
+            </LinearLayout>
             <!-- 三态统计 -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
+                android:layout_marginTop="6dp"
+                android:visibility="gone"
                 android:orientation="horizontal">
 
                 <com.google.android.material.card.MaterialCardView
@@ -151,9 +191,10 @@
 
             <!-- 列表 / 空状态 -->
             <FrameLayout
+                android:id="@+id/listFrame"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
-                android:layout_marginTop="14dp"
+                android:layout_marginTop="6dp"
                 android:layout_weight="1">
 
                 <com.google.android.material.card.MaterialCardView
@@ -161,15 +202,16 @@
                     style="@style/Widget.CardManager.Card"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
-                    android:clipToOutline="true">
+                    android:clipToOutline="false" app:cardBackgroundColor="@android:color/transparent"
+                    app:cardCornerRadius="0dp" app:cardElevation="0dp" app:strokeWidth="0dp">
 
                     <androidx.recyclerview.widget.RecyclerView
                         android:id="@+id/list"
                         android:layout_width="match_parent"
                         android:layout_height="match_parent"
-                        android:background="@color/surface_card"
+                        android:background="@android:color/transparent"
                         android:clipToPadding="false"
-                        android:paddingBottom="84dp"
+                        android:paddingBottom="8dp"
                         android:scrollbars="none" />
                 </com.google.android.material.card.MaterialCardView>
 
@@ -219,23 +261,22 @@
                         app:icon="@drawable/ic_plus" />
                 </LinearLayout>
 
-                <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
+            </FrameLayout>
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/fabImport"
-                    android:layout_width="wrap_content"
-                    android:layout_height="52dp"
-                    android:layout_gravity="bottom|end"
-                    android:layout_marginEnd="16dp"
-                    android:layout_marginBottom="16dp"
-                    android:text="@string/inventory_import_paste"
+                    style="@style/Widget.CardManager.Button"
+                    android:layout_width="match_parent"
+                    android:layout_height="56dp"
+                    android:layout_marginBottom="4dp"
+                    android:text="导入卡密"
                     android:textColor="@color/on_primary"
                     android:textSize="13.5sp"
                     android:textStyle="bold"
                     app:backgroundTint="@color/brand"
                     app:cornerRadius="16dp"
-                    app:elevation="6dp"
+                    app:elevation="0dp"
                     app:icon="@drawable/ic_plus"
                     app:iconTint="@color/on_primary" />
-            </FrameLayout>
         </LinearLayout>
     </LinearLayout>
 

@@ -15,7 +15,8 @@ import com.example.cardmanager.util.Formatters
 class QuickSnippetAdapter(
     private val onOpen: (QuickSnippet) -> Unit,
     private val onEdit: (QuickSnippet) -> Unit,
-    private val onPin: (QuickSnippet) -> Unit
+    private val onPin: (QuickSnippet) -> Unit,
+    private val onCopy: (QuickSnippet) -> Unit = onOpen
 ) : ListAdapter<QuickSnippet, QuickSnippetAdapter.VH>(Diff) {
 
     class VH(val binding: ItemQuickSnippetBinding) : RecyclerView.ViewHolder(binding.root)
@@ -52,6 +53,10 @@ class QuickSnippetAdapter(
         b.btnPin.setOnClickListener { onPin(item) }
         b.root.setOnClickListener { onOpen(item) }
         b.btnEdit.setOnClickListener { onEdit(item) }
+        b.btnCopyText.text = if (item.content.isBlank() && item.imageNames().isNotEmpty()) "复制首张图片" else "复制文字"
+        b.btnCopyText.setOnClickListener { onCopy(item) }
+        b.btnDetails.text = if (item.imageNames().isNotEmpty()) "图片与详情" else "查看全文"
+        b.btnDetails.setOnClickListener { onOpen(item) }
     }
 
     private object Diff : DiffUtil.ItemCallback<QuickSnippet>() {

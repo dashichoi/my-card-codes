@@ -9,13 +9,17 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
+        android:id="@+id/historyHeader"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
         android:paddingStart="20dp"
         android:paddingTop="8dp"
         android:paddingEnd="20dp"
         android:paddingBottom="12dp">
 
+        <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical">
         <TextView
+            android:id="@+id/historyTitle"
             style="@style/TextAppearance.CardManager.Title"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -28,6 +32,8 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="5dp"
             android:text="@string/history_subtitle" />
+        </LinearLayout>
+        <com.google.android.material.button.MaterialButton android:id="@+id/compactFilters" style="@style/Widget.Material3.Button.TextButton" android:layout_width="wrap_content" android:layout_height="48dp" android:text="搜索 / 筛选" android:visibility="gone" />
     </LinearLayout>
 
     <LinearLayout
@@ -70,8 +76,9 @@
         </LinearLayout>
 
         <LinearLayout
+            android:id="@+id/searchContainer"
             android:layout_width="match_parent"
-            android:layout_height="44dp"
+            android:layout_height="48dp"
             android:background="@drawable/bg_search"
             android:gravity="center_vertical"
             android:orientation="horizontal"
@@ -98,19 +105,21 @@
                 android:maxLines="1"
                 android:textColor="@color/text_primary"
                 android:textColorHint="@color/text_secondary"
-                android:textSize="12.5sp"
+                android:textSize="15sp"
                 android:textCursorDrawable="@null" />
         </LinearLayout>
 
-        <com.google.android.material.chip.ChipGroup
-            android:id="@+id/chips"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            app:chipSpacingHorizontal="8dp"
-            app:selectionRequired="false"
-            app:singleLine="true"
-            app:singleSelection="true" />
+        <com.google.android.material.tabs.TabLayout
+            android:id="@+id/statusTabs" android:layout_width="match_parent" android:layout_height="48dp"
+            android:layout_marginTop="8dp" android:background="@color/surface"
+            app:tabSelectedTextColor="@color/brand" app:tabIndicatorColor="@color/brand" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnDateFilter" style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="wrap_content" android:layout_height="48dp" android:text="全部日期 ▾" />
+        <com.google.android.material.tabs.TabLayout
+            android:id="@+id/typeTabs" android:layout_width="match_parent" android:layout_height="64dp"
+            android:background="@color/surface" app:tabMode="scrollable"
+            app:tabSelectedTextColor="@color/brand" app:tabIndicatorColor="@color/brand" />
 
         <FrameLayout
             android:layout_width="match_parent"

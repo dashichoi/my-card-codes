@@ -8,7 +8,7 @@ object DeliveryStatus {
     const val PENDING = "PENDING"
     const val SHIPPED = "SHIPPED"
 
-    fun label(status: String): String = if (status == SHIPPED) "已发货" else "发送中"
+    fun label(status: String): String = if (status == SHIPPED) "已发货" else "待确认发货"
 }
 
 /**

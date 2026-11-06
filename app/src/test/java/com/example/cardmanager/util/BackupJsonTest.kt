@@ -99,4 +99,21 @@ class BackupJsonTest {
         assertEquals(images, snippet.imagesJson)
         assertTrue(snippet.isPinned)
     }
+    @Test fun `v7 preserves batch and archived type metadata`() {
+        val source = data.copy(
+            cardCodes = listOf(CardCode(code = "batch", type = "Z", importBatchId = "stable-batch", importedAt = 123)),
+            types = listOf(com.example.cardmanager.data.CardTypeEntity("Z", "Archived name", 1, 123, true))
+        )
+        val restored = BackupJson.decode(BackupJson.encode(source))
+        assertEquals("stable-batch", restored.cardCodes.single().importBatchId)
+        assertEquals(123L, restored.cardCodes.single().importedAt)
+        assertEquals("Archived name", restored.types.single().name)
+        assertTrue(restored.types.single().isArchived)
+    }
+
+    @Test fun `v6 defaults to active types and unknown batch`() {
+        val restored = BackupJson.decode("""{"app":"cardmanager","version":6,"types":[{"key":"A","name":"Name"}],"cardCodes":[{"code":"legacy","type":"A","importedAt":123}]}""")
+        assertEquals(null, restored.cardCodes.single().importBatchId)
+        assertEquals(false, restored.types.single().isArchived)
+    }
 }

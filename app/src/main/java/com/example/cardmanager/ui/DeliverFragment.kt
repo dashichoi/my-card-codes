@@ -30,6 +30,7 @@ import androidx.appcompat.app.AlertDialog
 import com.example.cardmanager.ui.view.TypeCardView
 import com.example.cardmanager.util.Formatters
 import com.example.cardmanager.util.CardExpiry
+import com.example.cardmanager.util.ExpiryText
 import com.example.cardmanager.util.TemplateRenderer
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.launch
@@ -185,7 +186,7 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
             }
         )
         if (state.selectionConflict) {
-            binding.previewMeta.text = "本次指定未执行，请先处理发送中的卡密"
+            binding.previewMeta.text = "本次指定未执行，请先处理待确认发货的卡密"
             binding.previewTag.text = "选卡冲突"
         } else if (state.selectionUnavailable) {
             binding.previewMeta.text = "所选卡密已失效，请重新选择"
@@ -200,13 +201,15 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
         binding.previewTag.setTextColor(ContextCompat.getColor(requireContext(), tagFg))
 
         val previewCode = record?.code ?: state.nextCard?.code ?: getString(R.string.deliver_example_code)
+        binding.ticketCode.text = if (state.selectionConflict || state.selectionUnavailable) "请重新选择卡密" else record?.code ?: state.nextCard?.code ?: "当前暂无可用卡密"
+        binding.ticketType.text = state.currentTypeName
         renderSegments(state.preview, previewCode)
 
         renderStockNote(state)
 
         when {
             state.selectionConflict -> {
-                binding.btnPrimary.text = "处理发送中的卡密"
+                binding.btnPrimary.text = "处理待确认发货的卡密"
                 binding.btnPrimary.setIconResource(R.drawable.ic_copy)
             }
             record != null -> {
@@ -254,7 +257,7 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
         val state = viewModel.uiState.value
         if (state.selectionConflict) { showSelectionConflict(state); return }
         if (state.currentRecord != null) {
-            (activity as? MainActivity)?.showMessage("请先处理当前发送中的卡密")
+            (activity as? MainActivity)?.showMessage("请先处理当前待确认发货的卡密")
             return
         }
         if (state.type.isBlank() || state.busy || childFragmentManager.findFragmentByTag("card-choice") != null) return
@@ -265,9 +268,9 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
     private fun showSelectionConflict(state: DeliverUiState) {
         MaterialAlertDialogBuilder(requireContext())
             .setTitle("本次指定卡密未执行")
-            .setMessage("当前类型已有另一张卡密发送中：${state.currentRecord?.code ?: "请检查库存"}。\n不会复制或自动切换到你刚指定的卡密，请先处理现有发货。")
+            .setMessage("当前类型已有另一张卡密待确认发货：${state.currentRecord?.code ?: "请检查库存"}。\n不会复制或自动切换到你刚指定的卡密，请先处理现有发货。")
             .setNegativeButton("取消本次指定") { _, _ -> viewModel.selectCard(state.type, null) }
-            .setPositiveButton("查看发送中") { _, _ ->
+            .setPositiveButton("查看待确认发货") { _, _ ->
                 viewModel.selectCard(state.type, null)
                 state.currentRecord?.let { showDeliveryDetail(it) }
             }
@@ -279,7 +282,7 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
         val card = state.nextCard ?: return
         MaterialAlertDialogBuilder(requireContext())
             .setTitle("确认使用这张卡密发货？")
-            .setMessage("类型：${state.currentTypeName}\n卡密：${card.code}\n确认后生成文案并复制，该卡密将进入发送中。")
+            .setMessage("类型：${state.currentTypeName}\n卡密：${card.code}\n到期：${card.expiresAt?.let { ExpiryText.format(it) } ?: "不设期限"}\n确认后取出并复制，该卡密将进入待确认发货。")
             .setNegativeButton("取消", null)
             .setPositiveButton("确认发货") { _, _ -> viewModel.generate(state.type, card.id) }.show()
     }
@@ -287,11 +290,20 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
     private fun renderStockNote(state: DeliverUiState, now: Long = System.currentTimeMillis()) {
         val ui = _binding ?: return
         val pending = state.currentRecord != null
-        val expiry = if (pending) null else state.nextCard?.expiresAt
+        val expiry = if (pending) state.reservedCard?.expiresAt else state.nextCard?.expiresAt
+        ui.ticketExpiry.text = when {
+            state.selectionConflict || state.selectionUnavailable -> "指定未执行，不会自动换卡"
+            pending && state.reservedCard == null -> "原卡密已不存在 · 保留当时发货记录"
+            !pending && state.nextCard == null -> "请先到库存导入可用卡密"
+            expiry != null -> "到期 ${ExpiryText.format(expiry)} · ${CardExpiry.label(expiry, now)}"
+            else -> "不设期限"
+        }
+        ui.ticketExpiry.setTextColor(ContextCompat.getColor(requireContext(),
+            if (CardExpiry.isSoon(expiry, now) || CardExpiry.isExpired(expiry, now)) R.color.amber_text else R.color.text_secondary))
         ui.previewNote.isVisible = pending || state.nextCard != null
         val summary = if (pending) getString(R.string.deliver_pending_stock, (state.waiting - 1).coerceAtLeast(0))
             else getString(R.string.deliver_next_stock, state.waiting)
-        ui.previewNote.text = if (expiry == null) summary else "$summary · ${CardExpiry.label(expiry, now)}"
+        ui.previewNote.text = if (pending) "$summary · 已取出任务不会换卡" else "$summary · 自动按先到期先出，未设期限最后"
         ui.previewNote.setTextColor(ContextCompat.getColor(requireContext(),
             if (CardExpiry.isSoon(expiry, now) || CardExpiry.isExpired(expiry, now)) R.color.amber_text else R.color.text_secondary))
     }
@@ -308,7 +320,7 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
             if (segment.isDisclaimer) {
                 textView.background = ContextCompat.getDrawable(context, R.drawable.bg_disclaimer)
                 textView.setTextColor(ContextCompat.getColor(context, R.color.amber_text))
-                textView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+                textView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
                 textView.typeface = Typeface.DEFAULT
                 textView.setPadding(
                     (10 * density).toInt(), (8 * density).toInt(),
@@ -317,8 +329,8 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
                 textView.text = segment.text
             } else {
                 textView.setTextColor(ContextCompat.getColor(context, R.color.text_primary))
-                textView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
-                textView.typeface = Typeface.MONOSPACE
+                textView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+                textView.typeface = Typeface.DEFAULT
                 textView.text = highlight(segment.text, code)
             }
             textView.setLineSpacing(0f, if (segment.isDisclaimer) 1.5f else 1.7f)

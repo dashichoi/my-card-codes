@@ -45,6 +45,7 @@ class TemplateFragment : Fragment(R.layout.fragment_template) {
     private var baseTemplate: CardTemplate? = null
     private var pendingDraft: CardTemplate? = null
     private var fields = emptyList<FieldEditor>()
+    private var managementHome = true
     private var typeTab = false
     private var syncing = false
     private var busy = false
@@ -54,6 +55,7 @@ class TemplateFragment : Fragment(R.layout.fragment_template) {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         _binding = FragmentTemplateBinding.bind(view)
         savedInstanceState?.let {
+            managementHome = it.getBoolean("managementHome", true)
             editing = it.getString("editing") ?: TemplatePolicy.SHARED
             typeTab = it.getBoolean("types")
             baseTemplate = it.getString("baseTemplate")?.let { json -> Gson().fromJson(json, CardTemplate::class.java) }
@@ -87,7 +89,7 @@ class TemplateFragment : Fragment(R.layout.fragment_template) {
         viewLifecycleOwner.lifecycleScope.launch {
             var firstEmission = true
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                combine(repository.observeTypes(), repository.observeTemplateSettings()) { t, r -> t to r }.collect { (t, r) ->
+                combine(repository.observeAllTypes(), repository.observeTemplateSettings()) { t, r -> t to r }.collect { (t, r) ->
                     val first = firstEmission
                     firstEmission = false
                     val changed = types != t || rows != r
@@ -101,6 +103,7 @@ class TemplateFragment : Fragment(R.layout.fragment_template) {
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean("managementHome", managementHome)
         outState.putString("editing", editing); outState.putBoolean("types", typeTab)
         baseTemplate?.let { outState.putString("baseTemplate", Gson().toJson(it)) }
         draft()?.let { outState.putString("draft", Gson().toJson(it)) }
@@ -119,8 +122,8 @@ class TemplateFragment : Fragment(R.layout.fragment_template) {
         }
     }
     fun switchType(type: String) {
-        if (_binding == null) { typeTab = true; editing = type; return }
-        navigate { typeTab = true; editing = type; baseTemplate = null; render() }
+        if (_binding == null) { managementHome = false; typeTab = true; editing = type; return }
+        navigate { managementHome = false; typeTab = true; editing = type; baseTemplate = null; render() }
     }
     private fun syncTabs() {
         syncing = true; binding.templateTabs.getTabAt(if (typeTab) 1 else 0)?.select(); syncing = false
@@ -128,9 +131,12 @@ class TemplateFragment : Fragment(R.layout.fragment_template) {
     private fun render(restored: CardTemplate? = null) {
         if (_binding == null) return
         syncTabs(); fields = emptyList()
+        binding.templateTabs.isVisible = !managementHome
         val body = binding.templateBody
         body.removeAllViews(); binding.editorScroll.scrollTo(0, 0); binding.btnSave.isVisible = false
         binding.templateSaveState.text = "统一管理，按需不同"
+        if (managementHome) { baseTemplate = null; renderManagementHome(body); return }
+        body.addView(button("‹ 返回管理") { returnToManagement() })
         if (typeTab && editing.isEmpty()) { renderTypes(body); return }
         val value = restored ?: rows.firstOrNull { it.type == editing }
         if (value == null && editing == TemplatePolicy.SHARED) {
@@ -148,9 +154,63 @@ class TemplateFragment : Fragment(R.layout.fragment_template) {
         if (restored == null || baseTemplate == null) baseTemplate = value
         renderEditor(value)
     }
+    fun handleBack(): Boolean {
+        if (managementHome) return false
+        returnToManagement()
+        return true
+    }
+    private fun returnToManagement() = navigate {
+        managementHome = true; baseTemplate = null; pendingDraft = null; render()
+    }
+    private fun renderManagementHome(body: LinearLayout) {
+        binding.templateSaveState.text = "文案、类型与本机数据"
+        val hero = column().apply {
+            addView(label("通用发货模板", 24f, true))
+            addView(label("统一维护，多种类型共用。\n需要差异时，再为类型单独设置。", 15f, secondary = true))
+            addView(button("编辑通用模板", true) {
+                managementHome = false; typeTab = false; editing = TemplatePolicy.SHARED; render()
+            })
+        }
+        body.addView(card(hero).apply {
+            setCardBackgroundColor(color(R.color.brand))
+            strokeColor = color(R.color.brand)
+        })
+        for (index in 0 until hero.childCount) {
+            val child = hero.getChildAt(index)
+            if (child is MaterialButton) {
+                child.backgroundTintList = android.content.res.ColorStateList.valueOf(color(R.color.surface_card))
+                child.setTextColor(color(R.color.brand))
+            } else if (child is TextView) child.setTextColor(color(R.color.on_primary))
+        }
+        body.addView(label("按类型单独设置", 18f, true))
+        body.addView(button("查看全部类型设置  ›") {
+            managementHome = false; typeTab = true; editing = ""; render()
+        })
+        types.take(3).forEach { type ->
+            val row = rows.firstOrNull { it.type == type.key }
+            val summary = if (row == null) "尚未设置" else listOf(
+                "正文" to row.inheritContent, "教程" to row.inheritTutorial, "声明" to row.inheritDisclaimer
+            ).joinToString(" · ") { (name, follows) -> name + if (follows) "跟随" else "独立" }
+            val inside = column().apply {
+                addView(label(type.name, 19f, true)); addView(label(summary, 13f, secondary = true))
+                addView(button("配置 ${type.name}  ›") { switchType(type.key) })
+            }
+            body.addView(card(inside))
+        }
+        body.addView(label("常用管理", 18f, true))
+        body.addView(button("类型管理  ·  新增、改名与停用") { (activity as? MainActivity)?.showTypeManagerDialog() })
+        body.addView(button("数据备份与恢复") { (activity as? MainActivity)?.showBackupDialog() })
+        body.addView(button("偏好设置与数据说明") {
+            MaterialAlertDialogBuilder(requireContext()).setTitle("偏好设置与数据说明")
+                .setMessage("取卡规则：先到期先出，无期限排在最后。\n外观：跟随系统。\n\n数据仅保存在本机，请定期导出完整备份。Gitee 同步只包含代码，不会备份手机卡密、记录、模板、快捷内容和图片。\n\n合并保留本机数据；覆盖恢复会替换本机数据，建议先导出备份。")
+                .setPositiveButton("了解", null).setNeutralButton("关于应用") { _, _ -> (activity as? MainActivity)?.showAbout() }.show()
+        })
+        body.addView(label("手机业务数据需单独备份，不随 Gitee 同步", 13f, secondary = true))
+    }
     private fun renderEditor(value: CardTemplate) {
         val body = binding.templateBody
         body.removeAllViews()
+        body.addView(button("‹ 返回管理") { returnToManagement() })
         val common = editing == TemplatePolicy.SHARED
         if (!common) body.addView(button("‹ 返回类型列表") { navigate { editing = ""; baseTemplate = null; render() } })
         body.addView(label(if (common) "一份模板，统一管理" else types.firstOrNull { it.key == editing }?.name ?: editing, 23f, true))

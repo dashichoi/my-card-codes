@@ -94,7 +94,8 @@ class QuickCopyFragment : Fragment(R.layout.fragment_quick) {
         adapter = QuickSnippetAdapter(
             onOpen = ::showDetail,
             onEdit = { openEditor(it) },
-            onPin = viewModel::togglePin
+            onPin = viewModel::togglePin,
+            onCopy = ::copySnippet
         )
         binding.list.layoutManager = LinearLayoutManager(requireContext())
         binding.list.adapter = adapter

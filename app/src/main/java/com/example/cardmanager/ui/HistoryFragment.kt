@@ -23,7 +23,7 @@ import com.example.cardmanager.ui.adapter.HistoryAdapter
 import com.example.cardmanager.ui.adapter.HistoryRow
 import com.example.cardmanager.util.Formatters
 import com.google.android.material.bottomsheet.BottomSheetDialog
-import com.google.android.material.chip.Chip
+import com.google.android.material.tabs.TabLayout
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.launch
 
@@ -38,7 +38,10 @@ class HistoryFragment : Fragment(R.layout.fragment_history) {
     private lateinit var adapter: HistoryAdapter
 
     /** chip id → 类型 key，id 动态生成，"全部" 用 View.NO_ID 代替 null。 */
-    private val chipTypeKeys = mutableMapOf<Int, String?>()
+    private val compactLayout get() = resources.configuration.screenHeightDp < 650 ||
+        (resources.configuration.screenWidthDp < 360 && resources.configuration.fontScale > 1.15f)
+    private var syncingFilters = false
+    private var renderedTypes = emptyList<TypeFilterChip>()
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         _binding = FragmentHistoryBinding.bind(view)
@@ -46,7 +49,10 @@ class HistoryFragment : Fragment(R.layout.fragment_history) {
         adapter = HistoryAdapter(onClick = ::showDetail)
         binding.list.layoutManager = LinearLayoutManager(requireContext())
         binding.list.adapter = adapter
+        configureCompactLayout()
+        binding.compactFilters.setOnClickListener { showCompactFilters() }
 
+        binding.searchInput.setText(viewModel.uiState.value.query)
         binding.searchInput.doOnTextChanged { text, _, _, _ ->
             viewModel.setQuery(text?.toString().orEmpty())
         }
@@ -65,9 +71,27 @@ class HistoryFragment : Fragment(R.layout.fragment_history) {
             }
         }
 
-        binding.chips.setOnCheckedStateChangeListener { _, checkedIds ->
-            val id = checkedIds.firstOrNull()
-            viewModel.setTypeFilter(if (id == null) null else chipTypeKeys[id])
+        listOf("全部记录", "待确认发货", "已发货").forEach { binding.statusTabs.addTab(binding.statusTabs.newTab().setText(it)) }
+        binding.statusTabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
+            override fun onTabSelected(tab: TabLayout.Tab) {
+                if (!syncingFilters) viewModel.setStatusFilter(when(tab.position) { 1 -> DeliveryStatus.PENDING; 2 -> DeliveryStatus.SHIPPED; else -> null })
+            }
+            override fun onTabUnselected(tab: TabLayout.Tab) {}
+            override fun onTabReselected(tab: TabLayout.Tab) {}
+        })
+        binding.typeTabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
+            override fun onTabSelected(tab: TabLayout.Tab) {
+                if (!syncingFilters) viewModel.setTypeFilter(tab.tag as? String)
+            }
+            override fun onTabUnselected(tab: TabLayout.Tab) {}
+            override fun onTabReselected(tab: TabLayout.Tab) {}
+        })
+        binding.btnDateFilter.setOnClickListener {
+            val options = HistoryDateFilter.values()
+            MaterialAlertDialogBuilder(requireContext()).setTitle("按取出日期筛选")
+                .setSingleChoiceItems(options.map { it.label }.toTypedArray(), viewModel.uiState.value.dateFilter.ordinal) { dialog, index ->
+                    viewModel.setDateFilter(options[index]); dialog.dismiss()
+                }.setNegativeButton("取消", null).show()
         }
 
         viewLifecycleOwner.lifecycleScope.launch {
@@ -81,6 +105,82 @@ class HistoryFragment : Fragment(R.layout.fragment_history) {
                 }
             }
         }
+    }
+
+    private fun configureCompactLayout() {
+        val compact = compactLayout
+        binding.subtitle.isVisible = !compact
+        binding.compactFilters.isVisible = compact
+        binding.searchContainer.isVisible = !compact
+        binding.statusTabs.isVisible = !compact
+        binding.btnDateFilter.isVisible = !compact
+        binding.typeTabs.isVisible = !compact
+        if (compact) {
+            binding.historyTitle.textSize = 20f
+            binding.historyHeader.setPadding(binding.historyHeader.paddingLeft, 0, binding.historyHeader.paddingRight, 0)
+            binding.pendingSummary.maxLines = 1
+            val padding = (4 * resources.displayMetrics.density).toInt()
+            binding.pendingBanner.setPadding(binding.pendingBanner.paddingLeft, padding, binding.pendingBanner.paddingRight, padding)
+            (binding.pendingBanner.layoutParams as android.widget.LinearLayout.LayoutParams).bottomMargin = padding
+        }
+    }
+
+    private fun showCompactFilters() {
+        val context = requireContext()
+        val density = resources.displayMetrics.density
+        val contents = android.widget.LinearLayout(context).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding((20 * density).toInt(), 0, (20 * density).toInt(), 0)
+        }
+        val query = android.widget.EditText(context).apply {
+            hint = "搜索卡密、类型或文案"
+            contentDescription = hint
+            setText(viewModel.uiState.value.query)
+            minHeight = (48 * density).toInt()
+            inputType = android.text.InputType.TYPE_CLASS_TEXT
+            doOnTextChanged { value, _, _, _ ->
+                val text = value?.toString().orEmpty()
+                // Keep the real view-state owner current when the compact dialog edits the query.
+                if (binding.searchInput.text.toString() != text) binding.searchInput.setText(text)
+                viewModel.setQuery(text)
+            }
+        }
+        contents.addView(query)
+        fun option(label: String, choose: (android.widget.Button) -> Unit) = android.widget.Button(context).apply {
+            text = label; isAllCaps = false; minHeight = (48 * density).toInt()
+            setOnClickListener { choose(this) }
+            contents.addView(this, android.widget.LinearLayout.LayoutParams(-1, -2))
+        }
+        val state = viewModel.uiState.value
+        val statuses = listOf(null, DeliveryStatus.PENDING, DeliveryStatus.SHIPPED)
+        val statusLabels = arrayOf("全部记录", "待确认发货", "已发货")
+        option("状态：" + statusLabels[statuses.indexOf(state.statusFilter).coerceAtLeast(0)]) { button ->
+            MaterialAlertDialogBuilder(context).setTitle("记录状态").setSingleChoiceItems(statusLabels,
+                statuses.indexOf(viewModel.uiState.value.statusFilter)) { dialog, index ->
+                viewModel.setStatusFilter(statuses[index]); button.text = "状态：" + statusLabels[index]; dialog.dismiss()
+            }.setNegativeButton("取消", null).show()
+        }
+        option("类型：" + (state.typeFilter?.let { state.typeNames[it] } ?: "全部类型")) { button ->
+            val choices = viewModel.uiState.value.chips
+            val labels = choices.map { it.name.ifEmpty { "全部类型" } + " · ${it.count} 条" }.toTypedArray()
+            MaterialAlertDialogBuilder(context).setTitle("记录类型").setSingleChoiceItems(labels,
+                choices.indexOfFirst { it.key.ifEmpty { null } == viewModel.uiState.value.typeFilter }) { dialog, index ->
+                viewModel.setTypeFilter(choices[index].key.ifEmpty { null }); button.text = "类型：" + choices[index].name.ifEmpty { "全部类型" }; dialog.dismiss()
+            }.setNegativeButton("取消", null).show()
+        }
+        option("日期：" + state.dateFilter.label) { button ->
+            val dates = HistoryDateFilter.values()
+            MaterialAlertDialogBuilder(context).setTitle("取出日期").setSingleChoiceItems(dates.map { it.label }.toTypedArray(),
+                viewModel.uiState.value.dateFilter.ordinal) { dialog, index ->
+                viewModel.setDateFilter(dates[index]); button.text = "日期：" + dates[index].label; dialog.dismiss()
+            }.setNegativeButton("取消", null).show()
+        }
+        val scroll = android.widget.ScrollView(context).apply { addView(contents) }
+        MaterialAlertDialogBuilder(context).setTitle("搜索与筛选").setView(scroll)
+            .setPositiveButton("查看记录", null).setNeutralButton("清除筛选") { _, _ ->
+                query.setText(""); binding.searchInput.setText("")
+                viewModel.setQuery(""); viewModel.setTypeFilter(null); viewModel.setStatusFilter(null); viewModel.setDateFilter(HistoryDateFilter.ALL)
+            }.show()
     }
 
     override fun onHiddenChanged(hidden: Boolean) {
@@ -101,50 +201,45 @@ class HistoryFragment : Fragment(R.layout.fragment_history) {
     }
 
     private fun render(state: HistoryUiState) {
-        binding.subtitle.text = getString(R.string.history_subtitle, state.allCount)
+        binding.subtitle.text = "共 ${state.allCount} 条 · 当前筛选 ${state.records.size} 条"
+        binding.compactFilters.contentDescription = "搜索与筛选，当前 ${state.records.size} 条记录"
         binding.pendingBanner.isVisible = state.pendingRecords.isNotEmpty()
         val pendingNames = state.pendingRecords.groupingBy { it.type }.eachCount().entries
             .joinToString("，") { (type, count) -> "${state.typeNames[type] ?: type} $count 条" }
         val pendingTitle = "${state.pendingRecords.size} 条发货待确认"
-        binding.pendingSummary.text = android.text.SpannableString("$pendingTitle\n$pendingNames").apply {
+        binding.pendingSummary.text = android.text.SpannableString(if (compactLayout) pendingTitle else "$pendingTitle\n$pendingNames").apply {
             setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, pendingTitle.length,
                 android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
 
-        // chip 动态生成；数量没变但名字可能变，整体重建最简单可靠
-        val group = binding.chips
-        group.setOnCheckedStateChangeListener(null)
-        group.removeAllViews()
-        chipTypeKeys.clear()
-
-        state.chips.forEach { chipData ->
-            val chip = Chip(requireContext()).apply {
-                id = View.generateViewId()
-                text = if (chipData.key.isEmpty()) {
-                    "${getString(R.string.history_filter_all)} ${chipData.count}"
-                } else {
-                    "${chipData.name} ${chipData.count}"
+        syncingFilters = true
+        val selectedStatus = when (state.statusFilter) { DeliveryStatus.PENDING -> 1; DeliveryStatus.SHIPPED -> 2; else -> 0 }
+        if (binding.statusTabs.selectedTabPosition != selectedStatus) binding.statusTabs.getTabAt(selectedStatus)?.select()
+        binding.btnDateFilter.text = state.dateFilter.label + " ▾"
+        if (renderedTypes.map { it.key } != state.chips.map { it.key } || binding.typeTabs.tabCount != state.chips.size) {
+            binding.typeTabs.removeAllTabs()
+            state.chips.forEach { item ->
+                val label = android.widget.LinearLayout(requireContext()).apply {
+                    orientation = android.widget.LinearLayout.VERTICAL
+                    gravity = android.view.Gravity.CENTER
+                    setPadding(16, 0, 16, 0)
+                    addView(android.widget.TextView(context).apply { text = item.name.ifEmpty { "全部类型" }; textSize = 20f; setTypeface(typeface, android.graphics.Typeface.BOLD); setTextColor(resources.getColor(R.color.text_primary, null)) })
+                    addView(android.widget.TextView(context).apply { text = "${item.count} 条记录"; textSize = 12f; setTextColor(resources.getColor(R.color.text_secondary, null)) })
                 }
-                isCheckable = true
-                isCheckedIconVisible = false
-                chipMinHeight = (34 * resources.displayMetrics.density)
-                setTextColor(resources.getColorStateList(R.color.chip_text_color, null))
-                chipBackgroundColor = resources.getColorStateList(R.color.chip_bg_color, null)
-                chipStrokeColor = resources.getColorStateList(R.color.chip_stroke_color, null)
-                chipStrokeWidth = resources.displayMetrics.density
-                textSize = 12f
+                binding.typeTabs.addTab(binding.typeTabs.newTab().setCustomView(label).setTag(item.key.ifEmpty { null }))
             }
-            chipTypeKeys[chip.id] = chipData.key.ifEmpty { null }
-            group.addView(chip)
-            val shouldCheck = chipData.key.isEmpty() && state.typeFilter == null ||
-                chipData.key.isNotEmpty() && chipData.key == state.typeFilter
-            if (shouldCheck) chip.isChecked = true
         }
-
-        group.setOnCheckedStateChangeListener { _, checkedIds ->
-            val id = checkedIds.firstOrNull()
-            viewModel.setTypeFilter(if (id == null) null else chipTypeKeys[id])
+        if (renderedTypes != state.chips) {
+            state.chips.forEachIndexed { index, item ->
+                val label = binding.typeTabs.getTabAt(index)?.customView as? android.widget.LinearLayout
+                (label?.getChildAt(0) as? android.widget.TextView)?.text = item.name.ifEmpty { "全部类型" }
+                (label?.getChildAt(1) as? android.widget.TextView)?.text = "${item.count} 条记录"
+            }
+            renderedTypes = state.chips
         }
+        val selected = state.chips.indexOfFirst { it.key.ifEmpty { null } == state.typeFilter }
+        if (selected >= 0 && binding.typeTabs.selectedTabPosition != selected) binding.typeTabs.getTabAt(selected)?.select()
+        syncingFilters = false
 
         val rows = buildRows(state.records, state.typeNames)
         adapter.submitList(rows)
@@ -172,7 +267,7 @@ class HistoryFragment : Fragment(R.layout.fragment_history) {
                 rows += HistoryRow.Header(group)
                 lastGroup = group
             }
-            rows += HistoryRow.Record(record)
+            rows += HistoryRow.Record(record, typeNames[record.type] ?: record.type)
         }
         return rows
     }
@@ -182,9 +277,10 @@ class HistoryFragment : Fragment(R.layout.fragment_history) {
         val dialog = BottomSheetDialog(requireContext())
         dialog.setContentView(dialogBinding.root)
 
+        dialogBinding.title.text = viewModel.uiState.value.typeNames[record.type] ?: "发货记录"
         dialogBinding.code.text = record.code
         StatusStyles.recordStatus(dialogBinding.status, record.status)
-        dialogBinding.content.text = record.content
+        dialogBinding.content.text = "当时的发货文案快照\n\n" + record.content
 
         val created = getString(
             R.string.history_detail_created,
@@ -201,9 +297,13 @@ class HistoryFragment : Fragment(R.layout.fragment_history) {
 
         dialogBinding.btnMarkShipped.isVisible = record.status != DeliveryStatus.SHIPPED
         dialogBinding.btnCopy.setOnClickListener {
-            requireContext().copyToClipboard("卡密", record.content)
-            showMessage(getString(R.string.copied))
-            dialog.dismiss()
+            try {
+                requireContext().copyToClipboard("卡密", record.content)
+                showMessage(getString(R.string.copied))
+                dialog.dismiss()
+            } catch (e: Exception) {
+                showMessage("复制失败，请重试；原待确认任务已保留")
+            }
         }
         dialogBinding.btnMarkShipped.setOnClickListener {
             MaterialAlertDialogBuilder(requireContext())

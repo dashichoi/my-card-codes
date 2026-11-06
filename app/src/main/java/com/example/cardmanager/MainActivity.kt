@@ -10,6 +10,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.core.view.doOnLayout
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import com.example.cardmanager.data.AppDatabase
@@ -64,13 +65,32 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        if (resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) {
+            // Short landscape windows use icon-only navigation rather than overlapping icon/label pairs.
+            binding.bottomNav.labelVisibilityMode = com.google.android.material.navigation.NavigationBarView.LABEL_VISIBILITY_UNLABELED
+            binding.bottomNav.layoutParams = binding.bottomNav.layoutParams.apply {
+                height = (56 * resources.displayMetrics.density).toInt()
+            }
+        }
 
         WindowCompat.setDecorFitsSystemWindows(window, false)
         ViewCompat.setOnApplyWindowInsetsListener(binding.mainContent) { view, insets ->
             val bars = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
             )
-            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            // Edge-to-edge does not resize the content for the IME automatically.
+            // Reserve its actual bottom inset, then reveal the focused editor after layout.
+            val imeBottom = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+            view.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, imeBottom))
+            if (insets.isVisible(WindowInsetsCompat.Type.ime())) {
+                view.doOnLayout {
+                    val input = view.findFocus() as? android.widget.EditText
+                    if (input?.isShown == true) input.post {
+                        if (input.hasFocus()) input.requestRectangleOnScreen(
+                            android.graphics.Rect(0, 0, input.width, input.height), true)
+                    }
+                }
+            }
             insets
         }
         WindowInsetsControllerCompat(window, binding.root).apply {
@@ -85,6 +105,8 @@ class MainActivity : AppCompatActivity() {
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
+                if (currentTab == R.id.nav_template &&
+                    (fragments[R.id.nav_template] as? TemplateFragment)?.handleBack() == true) return
                 if (currentTab != R.id.nav_deliver) {
                     selectTab(R.id.nav_deliver)
                 } else {
@@ -321,13 +343,13 @@ class MainActivity : AppCompatActivity() {
 
         val adapter = TypeManagerAdapter(
             onRename = { entity -> showRenameTypeDialog(entity) },
-            onDelete = { entity -> confirmDeleteType(entity) }
+            onDelete = { entity -> showTypeActions(entity) }
         )
         dialogBinding.typeList.layoutManager = androidx.recyclerview.widget.LinearLayoutManager(this)
         dialogBinding.typeList.adapter = adapter
 
         val collectJob = lifecycleScope.launch {
-            repository.observeTypes().collect { adapter.submitList(it) }
+            repository.observeAllTypes().collect { adapter.submitList(it) }
         }
         dialog.setOnDismissListener { collectJob.cancel() }
 
@@ -397,6 +419,26 @@ class MainActivity : AppCompatActivity() {
         dialog.show()
     }
 
+    private fun showTypeActions(entity: CardTypeEntity) {
+        val action = if (entity.isArchived) "恢复使用" else "停用类型"
+        MaterialAlertDialogBuilder(this).setTitle(entity.name)
+            .setItems(arrayOf(action, "删除空类型")) { _, index ->
+                if (index == 1) confirmDeleteType(entity)
+                else MaterialAlertDialogBuilder(this).setTitle("$action？")
+                    .setMessage(if (entity.isArchived) "恢复后重新出现在出库类型中，原模板与记录保持不变。" else "保留类型、模板与历史记录。仍有待取出卡密或待确认任务时不能停用，请先处理；停用后可在这里恢复。")
+                    .setNegativeButton("取消", null).setPositiveButton(action) { _, _ ->
+                        lifecycleScope.launch {
+                            try {
+                                val ok = if (entity.isArchived) repository.unarchiveType(entity.key) else repository.archiveType(entity.key)
+                                if (ok) { prefs.notifyTypesChanged(); showMessage("已${if (entity.isArchived) "恢复" else "停用"}") }
+                                else showMessage("操作未完成：请处理待取出库存、待确认任务，并至少保留一个启用类型")
+                            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                            catch (e: Exception) { showMessage(e.message ?: "操作失败，请重试") }
+                        }
+                    }.show()
+            }.setNegativeButton("取消", null).show()
+    }
+
     private fun confirmDeleteType(entity: CardTypeEntity) {
         lifecycleScope.launch {
             val unused = withContext(Dispatchers.IO) {
@@ -423,7 +465,7 @@ class MainActivity : AppCompatActivity() {
                             prefs.notifyTypesChanged()
                             showMessage(getString(R.string.type_manager_deleted))
                         } else {
-                            showMessage(getString(R.string.type_manager_delete_last))
+                            showMessage("不能删除：类型仍有库存或历史记录，或是最后一个启用类型。请使用停用保留数据。")
                         }
                     }
                 }

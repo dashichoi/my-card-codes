@@ -19,7 +19,7 @@ import com.google.gson.JsonParser
 object BackupJson {
 
     const val APP_ID = "cardmanager"
-    const val VERSION = 6
+    const val VERSION = 7
 
     private val gson: Gson = GsonBuilder()
         .setPrettyPrinting()
@@ -50,7 +50,8 @@ object BackupJson {
                     name = o.str("name").ifBlank { "类型 $key" },
                     sortOrder = o.get("sortOrder")?.takeIf { it.isJsonPrimitive }?.asInt ?: 0,
                     createdAt = o.get("createdAt")?.takeIf { it.isJsonPrimitive }?.asLong
-                        ?.takeIf { it > 0 } ?: System.currentTimeMillis()
+                        ?.takeIf { it > 0 } ?: System.currentTimeMillis(),
+                    isArchived = o.get("isArchived")?.takeIf { it.isJsonPrimitive }?.asBoolean ?: false
                 )
             }
         }.orEmpty().ifEmpty {
@@ -62,16 +63,11 @@ object BackupJson {
             val now = System.currentTimeMillis()
             keys.filter { it.isNotBlank() && it != TemplatePolicy.SHARED }.mapIndexed { i, key -> CardTypeEntity(key, "类型 $key", i, now) }
         }
-        val knownKeys = types.mapTo(HashSet()) { it.key }
         val fallbackKey = types.firstOrNull()?.key ?: "A"
 
         fun typeOf(el: com.google.gson.JsonElement): String {
             val key = strOf(el, "type").trim()
-            return when {
-                key.isEmpty() -> fallbackKey
-                knownKeys.isEmpty() || key in knownKeys -> key
-                else -> fallbackKey
-            }
+            return key.ifEmpty { fallbackKey }
         }
 
         val codes = root.arr("cardCodes")?.mapNotNull { el ->
@@ -89,7 +85,8 @@ object BackupJson {
                 importedAt = o.long("importedAt").takeIf { it > 0 } ?: System.currentTimeMillis(),
                 usedAt = o.longOrNull("usedAt"),
                 shippedAt = o.longOrNull("shippedAt"),
-                expiresAt = o.longOrNull("expiresAt")
+                expiresAt = o.longOrNull("expiresAt"),
+                importBatchId = o.str("importBatchId").takeIf { it.isNotBlank() }
             )
         }.orEmpty()
 

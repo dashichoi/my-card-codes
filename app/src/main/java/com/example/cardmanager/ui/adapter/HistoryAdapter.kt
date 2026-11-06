@@ -13,7 +13,7 @@ import com.example.cardmanager.util.Formatters
 
 sealed interface HistoryRow {
     data class Header(val title: String) : HistoryRow
-    data class Record(val record: DeliveryRecord) : HistoryRow
+    data class Record(val record: DeliveryRecord, val typeName: String = record.type) : HistoryRow
 }
 
 class HistoryAdapter(
@@ -37,7 +37,7 @@ class HistoryAdapter(
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         when (val row = getItem(position)) {
             is HistoryRow.Header -> (holder as HeaderVH).binding.header.text = row.title
-            is HistoryRow.Record -> (holder as RecordVH).bind(row.record)
+            is HistoryRow.Record -> (holder as RecordVH).bind(row.record, row.typeName)
         }
     }
 
@@ -48,8 +48,9 @@ class HistoryAdapter(
         private val onClick: (DeliveryRecord) -> Unit
     ) : RecyclerView.ViewHolder(binding.root) {
 
-        fun bind(record: DeliveryRecord) {
+        fun bind(record: DeliveryRecord, typeName: String) {
             val b = binding
+            b.typeName.text = typeName
             StatusStyles.typeBadge(b.badge, record.type)
             b.code.text = record.code
             b.whenText.text = Formatters.clock(record.createdAt)

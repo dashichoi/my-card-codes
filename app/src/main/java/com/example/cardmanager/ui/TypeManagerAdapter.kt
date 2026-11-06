@@ -23,7 +23,9 @@ class TypeManagerAdapter(
 
     override fun onBindViewHolder(holder: VH, position: Int) {
         val item = getItem(position)
-        holder.binding.typeName.text = item.name
+        holder.binding.typeName.text = item.name + if (item.isArchived) " · 已停用" else ""
+        holder.binding.btnDelete.text = "管理"
+        holder.binding.btnDelete.contentDescription = "管理 ${item.name}，停用、恢复或删除空类型"
         holder.binding.btnRename.setOnClickListener { onRename(item) }
         holder.binding.btnDelete.setOnClickListener { onDelete(item) }
     }

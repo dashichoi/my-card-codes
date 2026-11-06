@@ -4,30 +4,30 @@
     <!-- 底部导航 -->
     <string name="nav_deliver">出库</string>
     <string name="nav_inventory">库存</string>
-    <string name="nav_history">历史</string>
-    <string name="nav_template">模板</string>
+    <string name="nav_history">记录</string>
+    <string name="nav_template">管理</string>
 
     <!-- 发货 -->
-    <string name="deliver_title">卡密管家</string>
-    <string name="deliver_subtitle">去发货，发送后标记已发货</string>
-    <string name="deliver_subtitle_generated">当前卡密正在发送，发送后标记已发货</string>
-    <string name="deliver_queue_count">待发送 %1$d 张 · 按入库顺序逐张处理</string>
-    <string name="deliver_step_waiting">去发货（自动复制）→ 标记已发货</string>
-    <string name="deliver_step_sending">去发货（自动复制）→ 标记已发货</string>
+    <string name="deliver_title">出库</string>
+    <string name="deliver_subtitle">先到期先取出，发送后确认已发货</string>
+    <string name="deliver_subtitle_generated">已取出并预留，等待你确认发货</string>
+    <string name="deliver_queue_count">待处理 %1$d 张 · 先到期先取出</string>
+    <string name="deliver_step_waiting">先到期先取出 · 确认后预留并复制</string>
+    <string name="deliver_step_sending">已预留此卡密 · 发给对方后确认</string>
     <string name="deliver_section">待发送卡密 · %1$s</string>
     <string name="deliver_edit_template">编辑模板</string>
     <string name="deliver_tag_example">示例卡密</string>
-    <string name="deliver_tag_generated">当前发送中</string>
+    <string name="deliver_tag_generated">当前待确认发货</string>
     <string name="deliver_tag_next">队首 · 待取出</string>
-    <string name="deliver_generate">去发货</string>
+    <string name="deliver_generate">取出并复制</string>
     <string name="deliver_generate_empty">%1$s 库存为 0 · 去导入</string>
-    <string name="deliver_copy_again">去发货</string>
+    <string name="deliver_copy_again">再次复制</string>
     <string name="deliver_mark_shipped">标记已发货</string>
-    <string name="deliver_note_idle">点击「去发货」自动复制当前卡密的发货内容</string>
-    <string name="deliver_note_generated">再次点击「去发货」复制同一张；标记已发货后处理下一张</string>
+    <string name="deliver_note_idle">取出后自行粘贴发送，再标记已发货</string>
+    <string name="deliver_note_generated">再次复制不重复扣卡；发给对方后确认已发货</string>
     <string name="deliver_confirm_generate_title">准备发货？</string>
-    <string name="deliver_confirm_generate_message">将按入库顺序取出「%1$s」的第一张待发货卡密，预留并复制发送内容。\n\n当前还有 %2$d 张可取。发送给买家后，再点击「标记已发货」。</string>
-    <string name="deliver_confirm_generate_action">去发货</string>
+    <string name="deliver_confirm_generate_message">将取出「%1$s」当前预览的卡密，预留并复制文案。自动选卡按先到期优先，无期限排后。\n\n当前还有 %2$d 张可取。自行粘贴发给对方后，再点击「标记已发货」。</string>
+    <string name="deliver_confirm_generate_action">取出并复制</string>
     <string name="deliver_confirm_ship_title">确认已经发送？</string>
     <string name="deliver_confirm_ship_message">卡密：%1$s\n\n确认已发送给买家后，这张卡密将标记为已发货，随后可继续处理下一张新卡。历史记录会保留。</string>
     <string name="deliver_confirm_ship_action">确认已发货</string>
@@ -66,7 +66,7 @@
     <string name="inventory_subtitle_total">共 %1$d 张</string>
     <string name="inventory_subtitle_last_import">共 %1$d 张 · 最近导入新增 %2$d 张</string>
     <string name="inventory_stat_unused">待取出</string>
-    <string name="inventory_stat_generated">发送中</string>
+    <string name="inventory_stat_generated">待确认发货</string>
     <string name="inventory_stat_shipped">已发货</string>
     <string name="inventory_tab_a">类型 A</string>
     <string name="inventory_tab_b">类型 B</string>
@@ -77,7 +77,7 @@
     <string name="inventory_import_file_error">读取文件失败</string>
     <string name="inventory_clear_unused">清空待取出（%1$s）</string>
     <string name="inventory_clear_confirm_title">清空待取出的卡密？</string>
-    <string name="inventory_clear_confirm_message">将删除「%1$s」下全部待取出的卡密，共 %2$d 张。发送中、已发货的卡密与历史记录不受影响。</string>
+    <string name="inventory_clear_confirm_message">将删除「%1$s」下全部待取出的卡密，共 %2$d 张。待确认发货、已发货的卡密与历史记录不受影响。</string>
     <string name="inventory_clear_done">已删除 %1$d 张待取出的卡密</string>
     <string name="inventory_delete_title">删除这张卡密？</string>
     <string name="inventory_delete_message">%1$s\n\n删除后不会再参与发货，历史记录中的文案会保留。</string>
@@ -97,7 +97,7 @@
     <string name="import_failed">导入失败：%1$s</string>
 
     <!-- 历史 -->
-    <string name="history_title">出库记录</string>
+    <string name="history_title">发货记录</string>
     <string name="history_subtitle">共 %1$d 条 · 全部保存在本机</string>
     <string name="history_search_hint">搜索卡密或文案</string>
     <string name="history_filter_all">全部</string>
@@ -169,16 +169,16 @@
     <string name="type_names_saved">类型名称已更新</string>
 
     <!-- 快捷复制 -->
-    <string name="nav_quick">快捷复制</string>
-    <string name="quick_title">快捷复制</string>
-    <string name="quick_subtitle">点按查看全文，左滑删除</string>
+    <string name="nav_quick">快捷</string>
+    <string name="quick_title">快捷内容</string>
+    <string name="quick_subtitle">文字、图片分开复制 · 编辑自动保存</string>
     <string name="quick_count">共 %1$d 条 · 编辑后自动保存</string>
     <string name="quick_search_hint">搜索标题或内容</string>
     <string name="quick_empty_title">还没有快捷文案</string>
     <string name="quick_empty_hint">保存常用话术，点按查看全文后即可复制</string>
     <string name="quick_no_result_title">没有匹配的文案</string>
     <string name="quick_no_result_hint">换个关键词试试</string>
-    <string name="quick_new">新建</string>
+    <string name="quick_new">新建文字 / 图片</string>
     <string name="quick_new_title">新建快捷文案</string>
     <string name="quick_edit_title">编辑快捷文案</string>
     <string name="quick_field_title">标题</string>
@@ -253,6 +253,6 @@
     <string name="type_manager_empty_name">名称不能为空</string>
     <string name="type_empty">请先在「类型管理」里添加类型</string>
     <string name="deliver_pending_stock">当前卡密已预留 · 后面还有 %1$d 张待发送</string>
-    <string name="deliver_next_stock">共 %1$d 张待发送 · 点击「去发货」开始处理</string>
-    <string name="deliver_type_counts">发送中 %1$d · 已发货 %2$d</string>
+    <string name="deliver_next_stock">共 %1$d 张可用 · 按到期时间优先取出</string>
+    <string name="deliver_type_counts">待确认发货 %1$d · 已发货 %2$d</string>
 </resources>

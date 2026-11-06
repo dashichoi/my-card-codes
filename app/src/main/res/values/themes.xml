@@ -122,9 +122,15 @@
         <item name="itemTextColor">@color/nav_item_color</item>
         <item name="itemActiveIndicatorStyle">@style/Widget.CardManager.NavIndicator</item>
         <item name="labelVisibilityMode">labeled</item>
-        <item name="itemPaddingTop">8dp</item>
-        <item name="itemPaddingBottom">12dp</item>
+        <item name="itemPaddingTop">6dp</item>
+        <item name="itemPaddingBottom">6dp</item>
+        <item name="itemTextAppearanceActive">@style/TextAppearance.CardManager.NavLabel</item>
+        <item name="itemTextAppearanceInactive">@style/TextAppearance.CardManager.NavLabel</item>
         <item name="elevation">0dp</item>
+    </style>
+
+    <style name="TextAppearance.CardManager.NavLabel" parent="TextAppearance.Material3.LabelMedium">
+        <item name="android:textSize">12sp</item>
     </style>
 
     <style name="Widget.CardManager.NavIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">

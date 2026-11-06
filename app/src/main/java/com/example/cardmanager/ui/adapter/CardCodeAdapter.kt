@@ -52,12 +52,13 @@ class CardCodeAdapter(
         val b = holder.binding
         b.code.text = item.code
         b.meta.text = when (item.status) {
-            CardStatus.GENERATED -> "${Formatters.friendlyTime(item.usedAt ?: item.importedAt)} 取出待发送"
+            CardStatus.GENERATED -> "${Formatters.friendlyTime(item.usedAt ?: item.importedAt)} 取出 · 待确认发货"
             CardStatus.SHIPPED -> "${Formatters.friendlyTime(item.shippedAt ?: item.usedAt ?: item.importedAt)} 已发货"
             else -> "${Formatters.friendlyTime(item.importedAt)} 导入"
         }
         bindExpiry(b, item)
         b.root.setOnClickListener { onClick(item) }
+        b.btnCardMore.setOnClickListener { onLongClick(item, it) }
         b.root.setOnLongClickListener {
             onLongClick(item, b.root)
             true
@@ -69,14 +70,15 @@ class CardCodeAdapter(
         val warning = expired || CardExpiry.isSoon(item.expiresAt, now)
         val color = ContextCompat.getColor(b.root.context, if (warning) R.color.amber_text else R.color.text_secondary)
         StatusStyles.cardStatus(b.status, item.status)
+        if (item.status == CardStatus.GENERATED) b.status.text = "待确认"
         if (expired && item.status == CardStatus.UNUSED) {
             b.status.text = "已过期"
             b.status.setTextColor(color)
             b.status.backgroundTintList = ContextCompat.getColorStateList(b.root.context, R.color.amber_bg)
         }
-        b.expiry.isVisible = item.expiresAt != null
+        b.expiry.isVisible = true
         b.expiry.setTextColor(color)
-        b.expiry.text = item.expiresAt?.let { "${CardExpiry.label(it, now)} · ${ExpiryText.format(it)}" }
+        b.expiry.text = item.expiresAt?.let { "到期 ${ExpiryText.format(it)} · ${CardExpiry.label(it, now)}" } ?: "不设期限"
     }
 
     private companion object { const val EXPIRY_PAYLOAD = "expiry" }

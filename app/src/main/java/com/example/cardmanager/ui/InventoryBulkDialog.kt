@@ -62,7 +62,8 @@ class InventoryBulkDialog : InventoryFullscreenDialog() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 repository.observeCodes(type).collect { rows ->
-                    cards = rows.filter { it.status == CardStatus.UNUSED }
+                    val scope = requireArguments().getLongArray("scopeIds")?.toSet()
+                    cards = rows.filter { it.status == CardStatus.UNUSED && (scope == null || it.id in scope) }
                     val stillEligible = cards.mapTo(HashSet()) { it.id }
                     if (selected.retainAll(stillEligible)) ui.bulkMessage.text = "部分卡密状态已变化，已取消其选择"
                     ui.bulkList.adapter = object : ArrayAdapter<CardCode>(requireContext(), android.R.layout.simple_list_item_multiple_choice, cards) {
@@ -91,7 +92,7 @@ class InventoryBulkDialog : InventoryFullscreenDialog() {
         val b = _binding ?: return
         b.bulkList.clearChoices()
         cards.forEachIndexed { index, card -> b.bulkList.setItemChecked(index, card.id in selected) }
-        b.bulkSummary.text = "已选 ${selected.size} / ${cards.size} 张\n仅当前类型的待取出和已过期卡密；发送中、已发货不可选。"
+        b.bulkSummary.text = "已选 ${selected.size} / ${cards.size} 张\n仅打开时当前筛选中的待取出和已过期卡密；待确认发货、已发货不可选。"
         b.bulkExpiry.isEnabled = selected.isNotEmpty() && !busy
         b.bulkDelete.isEnabled = selected.isNotEmpty() && !busy
         b.bulkSelectAll.isEnabled = cards.isNotEmpty() && !busy
@@ -105,7 +106,7 @@ class InventoryBulkDialog : InventoryFullscreenDialog() {
         MaterialAlertDialogBuilder(requireContext())
             .setTitle(if (delete) "确认删除 ${ids.size} 张卡密？" else "确认修改 ${ids.size} 张卡密？")
             .setMessage(if (delete)
-                "类型：$typeName\n仅删除本次选中的待取出/过期卡密。删除后无法撤销；发送中、已发货和历史记录不受影响。"
+                "类型：$typeName\n仅删除本次选中的待取出/过期卡密。删除后无法撤销；待确认发货、已发货和历史记录不受影响。"
                 else "类型：$typeName\n新到期时间：$target\n仅修改本次选中的卡密，其他卡密不变。")
             .setNegativeButton("取消", null)
             .setPositiveButton(if (delete) "确认删除" else "确认修改") { _, _ ->

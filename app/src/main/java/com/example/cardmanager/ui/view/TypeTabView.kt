@@ -12,8 +12,10 @@ import com.example.cardmanager.R
 /** 出库与库存复用：名称优先、数量辅助、保留选中下划线占位防止跳动。 */
 class TypeTabView(context: Context) : LinearLayout(context) {
     private val density = resources.displayMetrics.density
+    private val compact = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE ||
+        (resources.configuration.screenHeightDp < 650 && resources.configuration.fontScale > 1.15f)
     private val title = TextView(context).apply {
-        textSize = 20f
+        textSize = if (compact) 18f else 20f
         setTypeface(typeface, Typeface.BOLD)
         maxWidth = (220 * density).toInt()
         gravity = Gravity.CENTER
@@ -28,9 +30,9 @@ class TypeTabView(context: Context) : LinearLayout(context) {
     init {
         orientation = VERTICAL
         gravity = Gravity.CENTER
-        minimumHeight = (72 * density).toInt()
+        minimumHeight = ((if (compact) 56 else 72) * density).toInt()
         minimumWidth = (124 * density).toInt()
-        setPadding((16 * density).toInt(), (8 * density).toInt(), (16 * density).toInt(), 0)
+        setPadding((16 * density).toInt(), ((if (compact) 4 else 8) * density).toInt(), (16 * density).toInt(), 0)
         val value = android.util.TypedValue()
         context.theme.resolveAttribute(android.R.attr.selectableItemBackground, value, true)
         setBackgroundResource(value.resourceId)
@@ -43,7 +45,7 @@ class TypeTabView(context: Context) : LinearLayout(context) {
             addView(count)
         })
         addView(indicator, LayoutParams(LayoutParams.MATCH_PARENT, (3 * density).toInt()).apply {
-            topMargin = (10 * density).toInt()
+            topMargin = ((if (compact) 4 else 10) * density).toInt()
         })
     }
 

@@ -2,6 +2,7 @@ package com.example.cardmanager.ui
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.example.cardmanager.CardManagerApp
 import com.example.cardmanager.R
@@ -12,6 +13,7 @@ import com.example.cardmanager.data.TypeStatusCount
 import com.example.cardmanager.repository.CardRepository
 import com.example.cardmanager.repository.ImportOutcome
 import com.example.cardmanager.util.AppPrefs
+import com.example.cardmanager.util.CardExpiry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -28,7 +30,9 @@ data class InventoryUiState(
     val types: List<CardTypeEntity> = emptyList(),
     val type: String = "",
     val codes: List<CardCode> = emptyList(),
-    val counts: List<TypeStatusCount> = emptyList()
+    val counts: List<TypeStatusCount> = emptyList(),
+    val filter: InventoryFilter = InventoryFilter(),
+    val matchingCodes: List<CardCode> = codes
 ) {
     fun count(type: String, status: String): Int =
         counts.firstOrNull { it.type == type && it.status == status }?.count ?: 0
@@ -45,12 +49,19 @@ sealed interface InventoryEvent {
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class InventoryViewModel(app: Application) : AndroidViewModel(app) {
+class InventoryViewModel(app: Application, private val saved: SavedStateHandle) : AndroidViewModel(app) {
 
     private val repository: CardRepository = (app as CardManagerApp).repository
     private val prefs: AppPrefs = (app as CardManagerApp).prefs
 
     private val requestedType = MutableStateFlow(prefs.selectedType)
+    private val filter = MutableStateFlow(InventoryFilter(saved["query"] ?: "", saved["status"] ?: "", saved["expiry"] ?: "", saved["batch"] ?: ""))
+    val searchQuery: String get() = filter.value.query
+    fun filter(query: String = filter.value.query, status: String = filter.value.status, expiry: String = filter.value.expiry, batch: String = filter.value.batch) {
+        saved["query"] = query; saved["status"] = status; saved["expiry"] = expiry
+        saved["batch"] = batch
+        filter.value = InventoryFilter(query, status, expiry, batch)
+    }
 
     private val _events = MutableSharedFlow<InventoryEvent>(extraBufferCapacity = 4)
     val events = _events.asSharedFlow()
@@ -64,7 +75,7 @@ class InventoryViewModel(app: Application) : AndroidViewModel(app) {
         valid
     }
 
-    val uiState: StateFlow<InventoryUiState> = combine(
+    private val baseState = combine(
         repository.observeTypes(),
         activeType,
         activeType.flatMapLatest { repository.observeCodes(it) },
@@ -73,9 +84,13 @@ class InventoryViewModel(app: Application) : AndroidViewModel(app) {
         InventoryUiState(types.sortedByDescending { entity ->
             counts.any { it.type == entity.key && it.status == CardStatus.UNUSED && it.count > 0 }
         }, type, codes.filter { it.type == type }, counts)
+    }
+    val uiState: StateFlow<InventoryUiState> = combine(baseState, filter, CardExpiry.clock()) { state, filter, now ->
+        state.copy(filter = filter, matchingCodes = filter.apply(state.codes, now))
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), InventoryUiState())
 
     fun selectType(type: String) {
+        if (type != requestedType.value) filter(batch = "")
         prefs.selectedType = type
         requestedType.value = type
     }

@@ -23,6 +23,7 @@
         android:textStyle="bold" />
 
     <TextView
+        android:minHeight="48dp" android:gravity="center" android:focusable="true"
         android:id="@+id/btnRename"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
@@ -36,6 +37,7 @@
         android:textSize="12sp" />
 
     <TextView
+        android:minHeight="48dp" android:gravity="center" android:focusable="true"
         android:id="@+id/btnDelete"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"

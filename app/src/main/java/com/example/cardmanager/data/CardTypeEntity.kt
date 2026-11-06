@@ -1,5 +1,6 @@
 package com.example.cardmanager.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -13,5 +14,6 @@ data class CardTypeEntity(
     @PrimaryKey val key: String,
     val name: String,
     val sortOrder: Int,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    @ColumnInfo(defaultValue = "0") val isArchived: Boolean = false
 )

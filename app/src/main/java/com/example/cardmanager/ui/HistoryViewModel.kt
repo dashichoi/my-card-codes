@@ -8,6 +8,7 @@ import com.example.cardmanager.R
 import com.example.cardmanager.data.CardTypeEntity
 import com.example.cardmanager.data.DeliveryRecord
 import com.example.cardmanager.repository.CardRepository
+import com.example.cardmanager.util.CardExpiry
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -34,7 +35,9 @@ data class HistoryUiState(
     val query: String = "",
     val typeFilter: String? = null,
     val typeNames: Map<String, String> = emptyMap(),
-    val pendingRecords: List<DeliveryRecord> = emptyList()
+    val pendingRecords: List<DeliveryRecord> = emptyList(),
+    val statusFilter: String? = null,
+    val dateFilter: HistoryDateFilter = HistoryDateFilter.ALL
 )
 
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
@@ -44,24 +47,27 @@ class HistoryViewModel(app: Application) : AndroidViewModel(app) {
 
     private val query = MutableStateFlow("")
     private val typeFilter = MutableStateFlow<String?>(null)
+    private val filters = MutableStateFlow(HistoryFilters())
 
     private val _events = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val events = _events.asSharedFlow()
 
     val uiState: StateFlow<HistoryUiState> = combine(
         repository.observeAllRecords(),
-        repository.observeTypes(),
+        repository.observeAllTypes(),
         query.debounce(250).distinctUntilChanged(),
-        typeFilter
-    ) { all, types, q, filter ->
+        combine(typeFilter, filters, CardExpiry.clock()) { type, extra, now -> Triple(type, extra, now) }
+    ) { all, types, q, selection ->
+        val (filter, extra, now) = selection
         // 过滤条件指向已删除类型时自动复位
         val validFilter = filter?.takeIf { f -> types.any { it.key == f } }
         val filtered = all.filter { record ->
             val matchType = validFilter == null || record.type == validFilter
             val matchQuery = q.isBlank() ||
                 record.code.contains(q, ignoreCase = true) ||
-                record.content.contains(q, ignoreCase = true)
-            matchType && matchQuery
+                record.content.contains(q, ignoreCase = true) ||
+                types.firstOrNull { it.key == record.type }?.name?.contains(q, ignoreCase = true) == true
+            matchType && matchQuery && HistoryFilterPolicy.matches(record, extra, now)
         }
         val chips = mutableListOf<TypeFilterChip>()
         chips += TypeFilterChip("", "", all.size)  // 全部，name 在 Fragment 填
@@ -75,7 +81,8 @@ class HistoryViewModel(app: Application) : AndroidViewModel(app) {
             query = q,
             typeFilter = validFilter,
             typeNames = types.associate { it.key to it.name },
-            pendingRecords = all.filter { it.status == com.example.cardmanager.data.DeliveryStatus.PENDING }
+            pendingRecords = all.filter { it.status == com.example.cardmanager.data.DeliveryStatus.PENDING },
+            statusFilter = extra.status, dateFilter = extra.date
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HistoryUiState())
 
@@ -87,11 +94,17 @@ class HistoryViewModel(app: Application) : AndroidViewModel(app) {
         typeFilter.value = type
     }
 
+    fun setStatusFilter(status: String?) { filters.value = filters.value.copy(status = status) }
+    fun setDateFilter(date: HistoryDateFilter) { filters.value = filters.value.copy(date = date) }
+
     fun markShipped(record: DeliveryRecord) {
         viewModelScope.launch {
-            if (repository.markShipped(record.id)) {
-                _events.emit(getApplication<Application>().getString(R.string.deliver_marked_shipped))
-            }
+            try {
+                if (repository.markShipped(record.id)) {
+                    _events.emit(getApplication<Application>().getString(R.string.deliver_marked_shipped))
+                } else _events.emit("记录状态已变化，请刷新后重试")
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) { _events.emit(e.message ?: "确认失败，任务保留，可重试") }
         }
     }
 }

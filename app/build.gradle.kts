@@ -45,8 +45,8 @@ android {
         minSdk = 26
         targetSdk = 35
         // 每次发布必须递增，否则无法覆盖安装
-        versionCode = 22
-        versionName = "1.6.1"
+        versionCode = 23
+        versionName = "2.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

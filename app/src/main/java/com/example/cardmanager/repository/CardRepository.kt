@@ -50,7 +50,11 @@ class CardRepository(private val db: AppDatabase, private val imageStore: ImageS
 
     // ---------- 读 ----------
 
-    fun observeTypes(): Flow<List<CardTypeEntity>> = typeDao.observeAll()
+    fun observeTypes(): Flow<List<CardTypeEntity>> = observeActiveTypes()
+
+    fun observeActiveTypes(): Flow<List<CardTypeEntity>> = typeDao.observeActive()
+
+    fun observeAllTypes(): Flow<List<CardTypeEntity>> = typeDao.observeAll()
 
     suspend fun allTypes(): List<CardTypeEntity> = typeDao.getAll()
 
@@ -182,12 +186,27 @@ class CardRepository(private val db: AppDatabase, private val imageStore: ImageS
         key
     }
 
-    /**
-     * 删除类型。该类型下的卡密和历史记录保留（策略：仅隐藏），
-     * 只有模板跟着删掉。不允许删除最后一个类型。
-     */
+    /** Archive only settled inventory. Names, templates and historical snapshots remain intact. */
+    suspend fun archiveType(key: String): Boolean = db.withTransaction {
+        val type = typeDao.get(key) ?: return@withTransaction false
+        if (type.isArchived) return@withTransaction true
+        if (typeDao.getAll().count { !it.isArchived } <= 1) return@withTransaction false
+        if (codeDao.count(key, CardStatus.UNUSED) > 0 ||
+            codeDao.count(key, CardStatus.GENERATED) > 0 || recordDao.firstPending(key) != null) {
+            return@withTransaction false
+        }
+        typeDao.setArchived(key, true) > 0
+    }
+
+    suspend fun unarchiveType(key: String): Boolean = db.withTransaction {
+        typeDao.setArchived(key, false) > 0
+    }
+
+    /** True deletion is restricted to empty types; referenced names may only be archived. */
     suspend fun deleteType(key: String): Boolean = db.withTransaction {
-        if (typeDao.count() <= 1) return@withTransaction false
+        val type = typeDao.get(key) ?: return@withTransaction false
+        if (!type.isArchived && typeDao.getAll().count { !it.isArchived } <= 1) return@withTransaction false
+        if (codeDao.getAll().any { it.type == key } || recordDao.countByType(key) > 0) return@withTransaction false
         templateDao.deleteByType(key)
         typeDao.delete(key) > 0
     }
@@ -303,8 +322,10 @@ class CardRepository(private val db: AppDatabase, private val imageStore: ImageS
             parsed.entries.firstOrNull { CardExpiry.isExpired(it.expiresAt, now) }?.let {
                 throw IllegalArgumentException("第 ${it.lineNumber} 行：到期时间必须晚于现在，整批未导入")
             }
+            require(typeDao.get(type)?.isArchived != true) { "该类型已归档，请先恢复类型" }
+            val batchId = java.util.UUID.randomUUID().toString()
             val rowIds = codeDao.insertAll(parsed.entries.map {
-                CardCode(code = it.code, type = type, expiresAt = it.expiresAt)
+                CardCode(code = it.code, type = type, expiresAt = it.expiresAt, importedAt = now, importBatchId = batchId)
             })
             val added = rowIds.count { it != -1L }
             ImportOutcome(
@@ -366,6 +387,7 @@ class CardRepository(private val db: AppDatabase, private val imageStore: ImageS
     suspend fun deliver(type: String, now: Long? = null, cardId: Long? = null): DeliverOutcome {
         return try {
             db.withTransaction {
+                require(typeDao.get(type)?.isArchived != true) { "该类型已归档，请先恢复类型" }
                 val pickedAt = now ?: System.currentTimeMillis()
                 recordDao.firstPending(type)?.let { pending ->
                     require(cardId == null || cardId == pending.cardCodeId) {
@@ -510,6 +532,7 @@ class CardRepository(private val db: AppDatabase, private val imageStore: ImageS
                 }
                 val recordRows = recordDao.insertAll(data.deliveryRecords)
                 val snippetRows = quickDao.insertAll(data.quickSnippets)
+                restoreTypes(emptyList())
                 RestoreOutcome(
                     codesAdded = codeRows.count { it != -1L },
                     recordsAdded = recordRows.count { it != -1L },
@@ -565,6 +588,7 @@ class CardRepository(private val db: AppDatabase, private val imageStore: ImageS
                     }
                 }
 
+                restoreTypes(emptyList())
                 RestoreOutcome(
                     codesAdded = codesAdded,
                     recordsAdded = recordsAdded,
