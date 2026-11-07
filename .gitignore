@@ -104,3 +104,6 @@ keystore/keystore.properties
 
 # 聊天中上传的本地附件
 .codex-remote-attachments/
+
+# 本地工作区记忆
+.workbuddy/
