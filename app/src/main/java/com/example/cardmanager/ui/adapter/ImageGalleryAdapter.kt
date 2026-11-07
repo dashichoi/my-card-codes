@@ -32,7 +32,8 @@ class ImageGalleryAdapter(
         val image = ImageView(context).apply {
             layoutParams = LinearLayout.LayoutParams(dp(136), dp(120))
             scaleType = ImageView.ScaleType.CENTER_CROP
-            setBackgroundResource(R.drawable.bg_input)
+            setBackgroundResource(R.drawable.bg_quick_thumb)
+            clipToOutline = true
         }
         val more = MaterialButton(context, null, com.google.android.material.R.attr.borderlessButtonStyle).apply {
             layoutParams = LinearLayout.LayoutParams(dp(136), dp(48))
