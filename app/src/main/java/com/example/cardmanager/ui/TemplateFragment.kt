@@ -45,6 +45,8 @@ class TemplateFragment : Fragment(R.layout.fragment_template) {
     private var pendingDraft: CardTemplate? = null
     private var fields = emptyList<FieldEditor>()
     private var managementHome = true
+    /** 打开编辑页时的初始草稿，用于判断是否真的改动过。 */
+    private var cleanSnapshot: CardTemplate? = null
     private var typeTab = false
     private var syncing = false
     private var busy = false
@@ -72,6 +74,7 @@ class TemplateFragment : Fragment(R.layout.fragment_template) {
         editorLayoutListener = android.view.ViewTreeObserver.OnGlobalLayoutListener { revealFocusedField() }
         editorLayoutListener?.let { view.viewTreeObserver.addOnGlobalLayoutListener(it) }
         binding.btnSave.setOnClickListener { confirmSave() }
+        binding.btnBack.setOnClickListener { goBack() }
         childFragmentManager.setFragmentResultListener(TemplateBodyEditorDialog.RESULT, viewLifecycleOwner) { _, result ->
             pendingBodyResult = result
             applyBodyResult()
@@ -140,13 +143,13 @@ class TemplateFragment : Fragment(R.layout.fragment_template) {
         syncTabs(); fields = emptyList()
         binding.segmentTabs.isVisible = !managementHome
         binding.templateSaveState.isVisible = !managementHome
+        binding.btnBack.isVisible = !managementHome
         val body = binding.templateBody
         body.setPadding(dp(20), dp(if (managementHome) 0 else 20), dp(20), dp(20))
         body.removeAllViews(); binding.editorScroll.scrollTo(0, 0); binding.btnSave.isVisible = false
         binding.templateSaveState.text = "统一管理，按需不同"
         if (managementHome) { baseTemplate = null; renderManagementHome(body); return }
-        // 编辑页自己带一条返回入口，这里只在列表页显示，避免两条叠在一起
-        if (editing.isEmpty()) body.addView(backButton("‹ 返回管理") { returnToManagement() })
+        // 返回入口统一放在顶部工具栏的返回箭头，正文里不再放文字链接
         if (typeTab && editing.isEmpty()) { renderTypes(body); return }
         val value = restored ?: rows.firstOrNull { it.type == editing }
         if (value == null && editing == TemplatePolicy.SHARED) {
@@ -160,14 +163,24 @@ class TemplateFragment : Fragment(R.layout.fragment_template) {
             })
             return
         }
-        if (value == null) { editing = ""; baseTemplate = null; render(); return }
+        // 模板被删除等情况下回退：类型页回到列表，通用模板回到管理首页，避免原地空转
+        if (value == null) {
+            editing = ""; baseTemplate = null
+            if (typeTab) render() else returnToManagement()
+            return
+        }
         if (restored == null || baseTemplate == null) baseTemplate = value
         renderEditor(value)
     }
     fun handleBack(): Boolean {
         if (managementHome) return false
-        returnToManagement()
+        goBack()
         return true
+    }
+    /** 顶部返回箭头：类型编辑页回到类型列表，类型列表 / 通用模板编辑页回到管理首页。 */
+    private fun goBack() = navigate {
+        if (typeTab && editing.isNotEmpty()) { editing = ""; baseTemplate = null; render() }
+        else returnToManagement()
     }
     private fun returnToManagement() = navigate {
         managementHome = true; baseTemplate = null; pendingDraft = null; render()
@@ -312,9 +325,6 @@ class TemplateFragment : Fragment(R.layout.fragment_template) {
         val body = binding.templateBody
         body.removeAllViews()
         val common = editing == TemplatePolicy.SHARED
-        // 只保留一条返回入口，避免「返回管理」「返回类型列表」两条叠在一起
-        if (common) body.addView(backButton("‹ 返回管理") { returnToManagement() })
-        else body.addView(backButton("‹ 返回类型列表") { navigate { editing = ""; baseTemplate = null; render() } })
         body.addView(label(if (common) "一份模板，统一管理" else types.firstOrNull { it.key == editing }?.name ?: editing, 23f, true))
         val count = rows.count { it.type != TemplatePolicy.SHARED && (it.inheritContent || it.inheritTutorial || it.inheritDisclaimer) }
         body.addView(label(if (common) "$count 个类型正在跟随 · 单独设置的项目不受影响" else if (shared == null) "保留原设置。先保存通用模板，即可开启跟随。" else "关闭「单独设置」即可跟随通用模板。", 13f, secondary = true))
@@ -328,6 +338,7 @@ class TemplateFragment : Fragment(R.layout.fragment_template) {
         body.addView(fields[1].card); body.addView(fields[2].card)
         body.addView(label("预览使用示例卡密，不扣库存。已生成的发货记录保持原文。", 12f, secondary = true))
         applyBodyResult()
+        cleanSnapshot = draft()
         refreshBodyPreview()
     }
     private fun applyBodyResult() {
@@ -482,7 +493,7 @@ class TemplateFragment : Fragment(R.layout.fragment_template) {
         return base.copy(content = fields[0].rawValue(), tutorialUrl = fields[1].rawValue(), disclaimer = fields[2].rawValue(),
             inheritContent = fields[0].following, inheritTutorial = fields[1].following, inheritDisclaimer = fields[2].following)
     }
-    private fun dirty() = draft()?.let { it != baseTemplate || (it.type == TemplatePolicy.SHARED && shared == null) } ?: false
+    private fun dirty() = draft()?.let { it != cleanSnapshot } ?: false
     private fun navigate(action: () -> Unit) {
         if (busy) { message("正在保存，请稍候"); return }
         if (!dirty()) { action(); return }
@@ -507,7 +518,7 @@ class TemplateFragment : Fragment(R.layout.fragment_template) {
             try {
                 repository.saveTemplateSettings(value)
                 val saved = repository.rawTemplate(value.type)!!
-                rows = rows.filterNot { it.type == value.type } + saved; baseTemplate = saved
+                rows = rows.filterNot { it.type == value.type } + saved; baseTemplate = saved; cleanSnapshot = saved
                 message("已保存"); setBusy(false); after()
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { message(e.message ?: "保存失败，修改仍保留，请重试") }
@@ -582,14 +593,6 @@ class TemplateFragment : Fragment(R.layout.fragment_template) {
         text = value; textSize = size; setTextColor(color(if (secondary) R.color.text_secondary else R.color.text_primary))
         if (bold) setTypeface(typeface, Typeface.BOLD)
         setLineSpacing(dp(3).toFloat(), 1f); layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8); bottomMargin = dp(4) }
-    }
-    private fun backButton(title: String, click: () -> Unit) = MaterialButton(requireContext(), null,
-        com.google.android.material.R.attr.borderlessButtonStyle).apply {
-        text = title; isAllCaps = false; minHeight = dp(40); textSize = 14f
-        gravity = android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL
-        setPadding(0, 0, 0, 0)
-        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(2); bottomMargin = dp(2) }
-        setOnClickListener { if (!busy) click() }
     }
     private fun button(title: String, primary: Boolean = false, click: () -> Unit) = MaterialButton(requireContext(), null,
         if (primary) com.google.android.material.R.attr.materialButtonStyle else com.google.android.material.R.attr.borderlessButtonStyle).apply {
