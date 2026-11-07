@@ -66,6 +66,29 @@
             android:paddingEnd="20dp"
             android:paddingBottom="12dp">
 
+            <!-- 工作台统计 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                android:orientation="horizontal">
+
+                <LinearLayout style="@style/Widget.CardManager.StatCell">
+                    <TextView android:id="@+id/statStockValue" style="@style/Widget.CardManager.StatValue" android:text="0" android:textColor="@color/brand"/>
+                    <TextView style="@style/Widget.CardManager.StatLabel" android:text="@string/me_stats_stock"/>
+                </LinearLayout>
+
+                <LinearLayout style="@style/Widget.CardManager.StatCell" android:layout_marginStart="8dp">
+                    <TextView android:id="@+id/statPendingValue" style="@style/Widget.CardManager.StatValue" android:text="0" android:textColor="@color/status_generated_text"/>
+                    <TextView style="@style/Widget.CardManager.StatLabel" android:text="@string/me_stats_pending"/>
+                </LinearLayout>
+
+                <LinearLayout style="@style/Widget.CardManager.StatCell" android:layout_marginStart="8dp">
+                    <TextView android:id="@+id/statShippedValue" style="@style/Widget.CardManager.StatValue" android:text="0"/>
+                    <TextView style="@style/Widget.CardManager.StatLabel" android:text="@string/me_stats_total"/>
+                </LinearLayout>
+            </LinearLayout>
+
             <!-- 类型卡：数量不定，横向滚动，代码动态生成 -->
             <com.example.cardmanager.ui.view.CurrentTypeView
                 android:id="@+id/typePicker"
@@ -217,7 +240,7 @@
                 android:layout_marginTop="12dp"
                 android:foreground="?attr/selectableItemBackground"
                 android:visibility="gone"
-                app:cardCornerRadius="18dp">
+                app:cardCornerRadius="20dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"

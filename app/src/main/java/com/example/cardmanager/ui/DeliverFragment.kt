@@ -21,6 +21,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.example.cardmanager.CardManagerApp
+import com.example.cardmanager.data.CardStatus
 import com.example.cardmanager.MainActivity
 import com.example.cardmanager.R
 import com.example.cardmanager.databinding.FragmentDeliverBinding
@@ -33,6 +34,7 @@ import com.example.cardmanager.util.CardExpiry
 import com.example.cardmanager.util.ExpiryText
 import com.example.cardmanager.util.TemplateRenderer
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import android.graphics.Typeface
 
@@ -110,6 +112,7 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
                 launch { viewModel.uiState.collect(::render) }
                 launch { CardExpiry.clock().collect { renderStockNote(viewModel.uiState.value, it) } }
                 launch { viewModel.events.collect(::handleEvent) }
+                launch { bindStats() }
                 launch {
                     (requireActivity().application as CardManagerApp).prefs.namesChanged.collect {
                         if (_binding != null) render(viewModel.uiState.value)
@@ -366,6 +369,23 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
             )
         }
         return builder
+    }
+
+    /** 工作台顶部统计：在库 / 待确认 / 累计发货。 */
+    private suspend fun bindStats() {
+        val repository = (requireActivity().application as CardManagerApp).repository
+        combine(
+            repository.observeCounts(),
+            repository.observeRecordCount()
+        ) { counts, records ->
+            counts.filter { it.status == CardStatus.UNUSED }.sumOf { it.count } to
+                (counts.filter { it.status == CardStatus.GENERATED }.sumOf { it.count } to records)
+        }.collect { (stock, pendingTotal) ->
+            if (_binding == null) return@collect
+            binding.statStockValue.text = stock.toString()
+            binding.statPendingValue.text = pendingTotal.first.toString()
+            binding.statShippedValue.text = pendingTotal.second.toString()
+        }
     }
 
     private fun handleEvent(event: DeliverEvent) {

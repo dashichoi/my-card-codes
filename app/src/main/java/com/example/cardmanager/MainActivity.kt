@@ -23,6 +23,7 @@ import com.example.cardmanager.repository.BackupData
 import com.example.cardmanager.ui.DeliverFragment
 import com.example.cardmanager.ui.HistoryFragment
 import com.example.cardmanager.ui.InventoryFragment
+import com.example.cardmanager.ui.MeFragment
 import com.example.cardmanager.ui.QuickCopyFragment
 import com.example.cardmanager.ui.TemplateFragment
 import com.example.cardmanager.ui.TypeManagerAdapter
@@ -105,6 +106,10 @@ class MainActivity : AppCompatActivity() {
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
+                if (supportFragmentManager.backStackEntryCount > 0) {
+                    supportFragmentManager.popBackStack()
+                    return
+                }
                 if (currentTab == R.id.nav_template &&
                     (fragments[R.id.nav_template] as? TemplateFragment)?.handleBack() == true) return
                 if (currentTab != R.id.nav_deliver) {
@@ -143,6 +148,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun showTab(id: Int) {
         currentTab = id
+        if (supportFragmentManager.backStackEntryCount > 0) {
+            supportFragmentManager.popBackStack()
+        }
         val target = fragments.getOrPut(id) { createFragment(id) }
         val transaction = supportFragmentManager.beginTransaction()
         fragments.forEach { (fragmentId, fragment) ->
@@ -160,16 +168,16 @@ class MainActivity : AppCompatActivity() {
     private fun createFragment(id: Int): Fragment = when (id) {
         R.id.nav_inventory -> InventoryFragment()
         R.id.nav_quick -> QuickCopyFragment()
-        R.id.nav_history -> HistoryFragment()
         R.id.nav_template -> TemplateFragment()
+        R.id.nav_me -> MeFragment()
         else -> DeliverFragment()
     }
 
     private fun tagFor(id: Int): String = when (id) {
         R.id.nav_inventory -> TAG_INVENTORY
         R.id.nav_quick -> TAG_QUICK
-        R.id.nav_history -> TAG_HISTORY
         R.id.nav_template -> TAG_TEMPLATE
+        R.id.nav_me -> TAG_ME
         else -> TAG_DELIVER
     }
 
@@ -228,6 +236,20 @@ class MainActivity : AppCompatActivity() {
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
+    }
+
+    // ---------- 发货记录（二级页） ----------
+
+    fun showHistory() {
+        if (supportFragmentManager.findFragmentByTag(TAG_HISTORY_PAGE) != null) return
+        supportFragmentManager.beginTransaction()
+            .setCustomAnimations(
+                android.R.anim.fade_in, android.R.anim.fade_out,
+                android.R.anim.fade_in, android.R.anim.fade_out
+            )
+            .add(R.id.container, HistoryFragment(), TAG_HISTORY_PAGE)
+            .addToBackStack(TAG_HISTORY_PAGE)
+            .commit()
     }
 
     // ---------- 备份 ----------
@@ -510,13 +532,15 @@ class MainActivity : AppCompatActivity() {
         const val TAG_QUICK = "tab_quick"
         const val TAG_HISTORY = "tab_history"
         const val TAG_TEMPLATE = "tab_template"
+        const val TAG_ME = "tab_me"
+        const val TAG_HISTORY_PAGE = "history_page"
 
         val TAB_IDS = listOf(
             R.id.nav_deliver,
             R.id.nav_inventory,
             R.id.nav_quick,
-            R.id.nav_history,
-            R.id.nav_template
+            R.id.nav_template,
+            R.id.nav_me
         )
     }
 }

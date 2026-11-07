@@ -2,13 +2,13 @@
     <string name="app_name">卡密管家</string>
 
     <!-- 底部导航 -->
-    <string name="nav_deliver">出库</string>
+    <string name="nav_deliver">工作台</string>
     <string name="nav_inventory">库存</string>
-    <string name="nav_history">记录</string>
-    <string name="nav_template">管理</string>
+    <string name="nav_history">发货记录</string>
+    <string name="nav_template">模板</string>
 
     <!-- 发货 -->
-    <string name="deliver_title">出库</string>
+    <string name="deliver_title">工作台</string>
     <string name="deliver_subtitle">先到期先取出，发送后确认已发货</string>
     <string name="deliver_subtitle_generated">已取出并预留，等待你确认发货</string>
     <string name="deliver_queue_count">待处理 %1$d 张 · 先到期先取出</string>
@@ -170,6 +170,7 @@
 
     <!-- 快捷复制 -->
     <string name="nav_quick">快捷</string>
+    <string name="nav_me">我的</string>
     <string name="quick_title">快捷内容</string>
     <string name="quick_subtitle">文字、图片分开复制 · 编辑自动保存</string>
     <string name="quick_count">共 %1$d 条 · 编辑后自动保存</string>
@@ -259,4 +260,15 @@
     <string name="appearance_system">跟随系统</string>
     <string name="appearance_light">浅色</string>
     <string name="appearance_dark">深色</string>
+    <string name="me_stats_total">累计发货</string>
+    <string name="me_stats_stock">在库</string>
+    <string name="me_stats_pending">待确认</string>
+    <string name="me_stats_types">类型</string>
+    <string name="me_group_data">数据</string>
+    <string name="me_group_preference">偏好</string>
+    <string name="me_row_history">发货记录</string>
+    <string name="me_row_types">类型管理</string>
+    <string name="me_row_backup">备份与恢复</string>
+    <string name="me_row_appearance">外观</string>
+    <string name="me_row_about">关于</string>
 </resources>
