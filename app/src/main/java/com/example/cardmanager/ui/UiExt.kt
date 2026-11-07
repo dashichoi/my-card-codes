@@ -3,6 +3,7 @@ package com.example.cardmanager.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.view.View
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import com.example.cardmanager.R
@@ -23,7 +24,10 @@ fun typeAccentRes(type: String): Int =
 /** 状态胶囊统一在这里上色，避免各页面颜色不一致。 */
 object StatusStyles {
 
-    fun cardStatus(pill: TextView, status: String) {
+    fun cardStatus(pill: TextView, status: String) = cardStatus(pill, null, status)
+
+    /** 第二版视觉：状态用小圆点 + 文字表达，不再使用胶囊底色。 */
+    fun cardStatus(pill: TextView, dot: View?, status: String) {
         val (text, bg, fg) = when (status) {
             CardStatus.UNUSED -> Triple(
                 CardStatus.label(status), R.color.status_unused_bg, R.color.status_unused_text
@@ -36,8 +40,10 @@ object StatusStyles {
             )
         }
         pill.text = text
-        pill.backgroundTintList = ContextCompat.getColorStateList(pill.context, bg)
         pill.setTextColor(ContextCompat.getColor(pill.context, fg))
+        dot?.let {
+            it.backgroundTintList = ContextCompat.getColorStateList(it.context, fg)
+        }
     }
 
     fun recordStatus(pill: TextView, status: String) {

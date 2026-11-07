@@ -69,12 +69,12 @@ class CardCodeAdapter(
         val expired = CardExpiry.isExpired(item.expiresAt, now)
         val warning = expired || CardExpiry.isSoon(item.expiresAt, now)
         val color = ContextCompat.getColor(b.root.context, if (warning) R.color.amber_text else R.color.text_secondary)
-        StatusStyles.cardStatus(b.status, item.status)
+        StatusStyles.cardStatus(b.status, b.statusDot, item.status)
         if (item.status == CardStatus.GENERATED) b.status.text = "待确认"
         if (expired && item.status == CardStatus.UNUSED) {
             b.status.text = "已过期"
             b.status.setTextColor(color)
-            b.status.backgroundTintList = ContextCompat.getColorStateList(b.root.context, R.color.amber_bg)
+            b.statusDot.backgroundTintList = ContextCompat.getColorStateList(b.root.context, R.color.amber_text)
         }
         b.expiry.isVisible = true
         b.expiry.setTextColor(color)

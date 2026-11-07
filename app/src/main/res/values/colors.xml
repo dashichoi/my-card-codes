@@ -41,6 +41,9 @@
 
     <color name="me_hero">#111318</color>
 
+    <color name="hero_muted">#DDE0FB</color>
+    <color name="hero_tag_bg">#33FFFFFF</color>
+
     <color name="scrim">#66081411</color>
     <color name="ic_launcher_background">#4F46E5</color>
 </resources>

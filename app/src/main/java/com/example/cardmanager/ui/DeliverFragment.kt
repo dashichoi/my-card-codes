@@ -151,7 +151,6 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
         binding.typePicker.isEnabled = !state.busy
 
         val currentName = state.currentTypeName
-        binding.sectionLabel.text = "本次发货"
 
         val record = state.currentRecord
         binding.btnChooseCard.text = if (state.selectionConflict) "处理冲突" else if (state.manualSelection && record == null) "更换卡密" else "指定卡密"
@@ -185,8 +184,8 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
             binding.previewMeta.text = "已手动指定本次发货卡密"
             binding.previewTag.text = "手动选择"
         }
-        val tagBg = if (record != null) R.color.amber_bg else R.color.brand_container
-        val tagFg = if (record != null) R.color.amber_text else R.color.brand_text_muted
+        val tagBg = if (record != null) R.color.amber_bg else R.color.hero_tag_bg
+        val tagFg = if (record != null) R.color.amber_text else R.color.on_primary
         binding.previewTag.backgroundTintList = ContextCompat.getColorStateList(requireContext(), tagBg)
         binding.previewTag.setTextColor(ContextCompat.getColor(requireContext(), tagFg))
 
