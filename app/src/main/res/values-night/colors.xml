@@ -39,6 +39,7 @@
     <!-- 工作台 hero 卡：夜间同样保持深靛蓝底 + 白字 -->
     <color name="hero_bg">#3B34C4</color>
     <color name="hero_on">#FFFFFF</color>
+    <color name="hero_warn">#FDE68A</color>
     <color name="hero_on_dim">#D9DFFF</color>
     <color name="hero_btn_bg">#FFFFFF</color>
     <color name="hero_btn_fg">#4338CA</color>

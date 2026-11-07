@@ -279,8 +279,9 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
             expiry != null -> "到期 ${ExpiryText.format(expiry)}" + if (pending || state.manualSelection) "" else " · 先到期先取出"
             else -> "不设期限"
         }
+        // hero 卡是深靛蓝底，到期文案必须用浅色；只有临近/已到期换成醒目浅黄
         ui.ticketExpiry.setTextColor(ContextCompat.getColor(requireContext(),
-            if (CardExpiry.isSoon(expiry, now) || CardExpiry.isExpired(expiry, now)) R.color.amber_text else R.color.text_secondary))
+            if (CardExpiry.isSoon(expiry, now) || CardExpiry.isExpired(expiry, now)) R.color.hero_warn else R.color.hero_on_dim))
         ui.previewNote.isVisible = false
         ui.previewSafetyNote.text = if (pending) "已取出的卡密不会更换，复制不会再次扣库存。" else "选卡不扣库存，确认取出才会预留这一张。"
         ui.previewTag.text = when {
