@@ -70,9 +70,12 @@ class TypeCardView @JvmOverloads constructor(
             binding.typeName.setTextColor(accentText)
             binding.countUnit.setTextColor(accentText)
             binding.sub.setTextColor(accentText)
-            binding.badge.backgroundTintList = android.content.res.ColorStateList.valueOf(accent)
+            // 徽章底色夜间统一用固定实底色，保证白字可读
+            binding.badge.backgroundTintList = android.content.res.ColorStateList.valueOf(
+                ContextCompat.getColor(context, R.color.brand_solid)
+            )
             binding.badge.setTextColor(
-                ContextCompat.getColor(context, if (isFirst) R.color.on_primary else R.color.white)
+                ContextCompat.getColor(context, R.color.white)
             )
         } else {
             setCardBackgroundColor(cardSurface)

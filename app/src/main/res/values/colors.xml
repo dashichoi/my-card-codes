@@ -12,6 +12,8 @@
     <color name="indigo_text">#3730A3</color>
 
     <color name="on_primary">#FFFFFF</color>
+    <!-- 固定的品牌实底色：作背景/图标用，两种模式一致，避免夜间反色不可读 -->
+    <color name="brand_solid">#4F46E5</color>
     <color name="on_secondary">#FFFFFF</color>
 
     <!-- 表面与文字 -->

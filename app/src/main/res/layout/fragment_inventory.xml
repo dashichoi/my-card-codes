@@ -271,7 +271,7 @@
                     android:textColor="@color/on_primary"
                     android:textSize="13.5sp"
                     android:textStyle="bold"
-                    app:backgroundTint="@color/brand"
+                    app:backgroundTint="@color/brand_solid"
                     app:cornerRadius="16dp"
                     app:elevation="0dp"
                     app:icon="@drawable/ic_plus"

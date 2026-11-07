@@ -226,7 +226,7 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
             val label = when (key) { CardStatus.UNUSED -> "待取出"; CardStatus.GENERATED -> "待确认"; CardStatus.SHIPPED -> "已发货"; CardStatus.EXPIRED -> "过期"; else -> "全部" }
             button.text = if (key.isEmpty()) label else "$label ${state.count(state.type, key)}"
             button.isSelected = key == state.filter.status
-            button.backgroundTintList = ContextCompat.getColorStateList(requireContext(), if (button.isSelected) R.color.brand else R.color.surface_card)
+            button.backgroundTintList = ContextCompat.getColorStateList(requireContext(), if (button.isSelected) R.color.brand_solid else R.color.surface_card)
             button.setTextColor(ContextCompat.getColor(requireContext(), if (button.isSelected) R.color.on_primary else R.color.text_secondary))
         }
         adapter.submitList(state.matchingCodes)

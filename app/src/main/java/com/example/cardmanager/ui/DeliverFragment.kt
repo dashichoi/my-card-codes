@@ -315,24 +315,24 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
             if (segment.isDisclaimer) {
                 textView.background = ContextCompat.getDrawable(context, R.drawable.bg_disclaimer)
                 textView.setTextColor(ContextCompat.getColor(context, R.color.amber_text))
-                textView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                textView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
                 textView.typeface = Typeface.DEFAULT
                 textView.setPadding(
-                    (10 * density).toInt(), (8 * density).toInt(),
-                    (10 * density).toInt(), (8 * density).toInt()
+                    (8 * density).toInt(), (6 * density).toInt(),
+                    (8 * density).toInt(), (6 * density).toInt()
                 )
                 textView.text = segment.text
             } else {
                 textView.setTextColor(ContextCompat.getColor(context, R.color.text_primary))
-                textView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+                textView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
                 textView.typeface = Typeface.DEFAULT
                 textView.text = highlight(segment.text, code)
             }
-            textView.setLineSpacing(0f, if (segment.isDisclaimer) 1.5f else 1.7f)
+            textView.setLineSpacing(0f, if (segment.isDisclaimer) 1.4f else 1.45f)
             val params = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = if (index == 0) 0 else (10 * density).toInt() }
+            ).apply { topMargin = if (index == 0) 0 else (7 * density).toInt() }
             container.addView(textView, params)
         }
     }
