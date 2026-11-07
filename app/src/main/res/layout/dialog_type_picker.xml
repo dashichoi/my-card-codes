@@ -1,18 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent"
     android:layout_height="match_parent" android:orientation="vertical" android:background="@color/surface">
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:paddingHorizontal="20dp">
+    <View android:layout_width="40dp" android:layout_height="4dp" android:layout_gravity="center_horizontal"
+        android:layout_marginTop="10dp" android:background="@drawable/bg_sheet_handle" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical"
+        android:paddingStart="20dp" android:paddingEnd="12dp">
         <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="选择类型"
-            android:textSize="22sp" android:textStyle="bold" android:textColor="@color/text_primary" />
+            android:textSize="20sp" android:textStyle="bold" android:textColor="@color/text_primary" />
         <com.google.android.material.button.MaterialButton android:id="@+id/typePickerClose" style="@style/Widget.Material3.Button.TextButton"
             android:layout_width="wrap_content" android:layout_height="48dp" android:text="取消" />
     </LinearLayout>
-    <EditText android:id="@+id/typeSearchInput" android:layout_width="match_parent" android:layout_height="48dp"
-        android:layout_marginHorizontal="20dp" android:background="@drawable/bg_input" android:paddingHorizontal="12dp"
+    <EditText android:id="@+id/typeSearchInput" android:layout_width="match_parent" android:layout_height="46dp"
+        android:layout_marginHorizontal="20dp" android:layout_marginTop="2dp" android:background="@drawable/bg_input" android:paddingHorizontal="14dp"
         android:hint="搜索类型名称" android:contentDescription="搜索类型名称" android:inputType="text" android:singleLine="true"
         android:textSize="15sp" android:textColor="@color/text_primary" android:textColorHint="@color/text_secondary" android:importantForAutofill="no" />
     <TextView android:id="@+id/typePickerHint" android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:paddingHorizontal="20dp" android:paddingVertical="12dp" android:textSize="12sp" android:textColor="@color/text_secondary" />
+        android:paddingHorizontal="20dp" android:paddingTop="10dp" android:paddingBottom="4dp" android:textSize="12sp" android:textColor="@color/text_secondary" />
     <ListView android:id="@+id/typeChoiceList" android:layout_width="match_parent" android:layout_height="0dp"
-        android:layout_weight="1" android:choiceMode="singleChoice" android:divider="@color/outline" android:dividerHeight="1dp" />
+        android:layout_weight="1" android:choiceMode="singleChoice" android:divider="@color/outline" android:dividerHeight="1dp"
+        android:scrollbars="none" android:clipToPadding="false" android:paddingBottom="16dp" />
 </LinearLayout>

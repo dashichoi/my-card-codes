@@ -23,10 +23,13 @@ class TypePickerDialog:InventoryFullscreenDialog() {
     private var binding:DialogTypePickerBinding?=null
     private var choices=emptyList<Choice>()
     private var shown=emptyList<Choice>()
+    /** 底部半屏列表弹层，和导入卡密的弹层风格保持一致。 */
+    override val halfSheetRatio: Float = 0.66f
+    override val halfSheetFillHeight: Boolean = true
     override fun onCreateView(inflater:LayoutInflater,container:ViewGroup?,state:Bundle?):View =
         DialogTypePickerBinding.inflate(inflater,container,false).also { binding=it }.root
     override fun onViewCreated(view:View,state:Bundle?) {
-        applyInsets(view)
+        applyBottomInsets(view)
         val b=binding!!
         b.typePickerClose.setOnClickListener { requestClose() }
         b.typeSearchInput.setText(state?.getString("query").orEmpty())
@@ -67,6 +70,16 @@ class TypePickerDialog:InventoryFullscreenDialog() {
         b.typeChoiceList.clearChoices()
         val selected=shown.indexOfFirst { it.key==requireArguments().getString("selected") }
         if(selected>=0)b.typeChoiceList.setItemChecked(selected,true)
+        syncSheetHeight()
+    }
+    /** 弹层高度跟着类型条数走：少时紧凑，多时最高占屏 66%。 */
+    private fun syncSheetHeight() {
+        val density = resources.displayMetrics.density
+        val header = (150 * density).toInt()
+        val row = (76 * density).toInt()
+        val max = (resources.displayMetrics.heightPixels * halfSheetRatio).toInt()
+        val min = (300 * density).toInt()
+        resizeHalfSheet((header + row * shown.size).coerceIn(min, max))
     }
     private fun choose(choice:Choice) {
         if(busy)return
