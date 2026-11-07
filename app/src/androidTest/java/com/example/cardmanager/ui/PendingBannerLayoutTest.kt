@@ -29,7 +29,17 @@ class PendingBannerLayoutTest {
             repo.deliver(b.key)
             activity = i.startActivitySync(android.content.Intent(i.targetContext, com.example.cardmanager.MainActivity::class.java)
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) as com.example.cardmanager.MainActivity
-            i.runOnMainSync { activity!!.findViewById<View>(R.id.nav_history).performClick() }
+            // 历史记录已降级为「我的 → 数据」的二级页：先切到我的，等页面渲染后再点入口
+            i.runOnMainSync { activity!!.findViewById<View>(R.id.nav_me).performClick() }
+            var meReady = false
+            for (attempt in 0 until 50) {
+                i.runOnMainSync { meReady = activity!!.findViewById<View>(R.id.rowHistory) != null }
+                if (meReady) break
+                Thread.sleep(100)
+            }
+            assertTrue("我的页应渲染出历史记录入口", meReady)
+            i.runOnMainSync { activity!!.findViewById<View>(R.id.rowHistory).performClick() }
+            Thread.sleep(600)
             var ready = false
             for (attempt in 0 until 60) {
                 i.runOnMainSync {

@@ -190,7 +190,7 @@ class TemplateTypeEditorTest {
                 clickText("编辑通用模板")
                 awaitUi(scenario) { assertNotNull(it.findViewById<View>(R.id.templateBodyEdit)) }
                 scenario.onActivity { activity ->
-                    activity.findViewById<com.google.android.material.tabs.TabLayout>(R.id.templateTabs).getTabAt(1)!!.select()
+                    activity.findViewById<View>(R.id.segTypes).performClick()
                 }
                 awaitUi(scenario) { activity ->
                     assertTrue(descendants(page(activity).requireView()).any { it.contentDescription?.toString()?.endsWith("，编辑") == true })

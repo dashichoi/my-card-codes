@@ -92,6 +92,7 @@ class CardRepository(private val db: AppDatabase, private val imageStore: ImageS
     suspend fun rawTemplate(type: String): CardTemplate? = templateDao.get(type)
 
     fun observeRecordCount(): Flow<Int> = recordDao.observeCount()
+    fun observeShippedCount(): Flow<Int> = recordDao.observeShippedCount()
 
     fun observePendingRecord(type: String): Flow<DeliveryRecord?> = recordDao.observePending(type)
 

@@ -367,7 +367,7 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
         val repository = (requireActivity().application as CardManagerApp).repository
         combine(
             repository.observeCounts(),
-            repository.observeRecordCount()
+            repository.observeShippedCount()
         ) { counts, records ->
             counts.filter { it.status == CardStatus.UNUSED }.sumOf { it.count } to
                 (counts.filter { it.status == CardStatus.GENERATED }.sumOf { it.count } to records)

@@ -35,8 +35,9 @@ class ManagementRoutesTest {
             scenario.onActivity { activity ->
                 val page = activity.supportFragmentManager.findFragmentByTag("tab_template") as TemplateFragment
                 val views = nodes(page.requireView())
-                assertTrue(views.any { it is TextView && it.text == "数据备份与恢复" })
-                assertTrue(views.any { it is TextView && it.text == "偏好设置与数据说明" })
+                // 第二版视觉：管理首页 = 深色 hero（使用中徽章）+ 类型卡 + 虚线新建卡
+                assertTrue("管理首页应有使用中徽章", views.any { it is TextView && it.text == "使用中" })
+                assertTrue("管理首页应有虚线新建入口", views.any { it is TextView && it.text == "＋ 为类型单独设置" })
                 views.first { it is TextView && it.text == "编辑通用模板" }.performClick()
                 assertTrue(page.handleBack())
                 assertFalse(page.handleBack())

@@ -62,15 +62,15 @@ class BRedesignAcceptanceTest {
                     i.runOnMainSync { AppCompatDelegate.setDefaultNightMode(mode) }
                     i.waitForIdleSync()
                     for ((name,id) in listOf("delivery" to R.id.nav_deliver,"inventory" to R.id.nav_inventory,
-                        "quick" to R.id.nav_quick,"history" to R.id.nav_history,"management" to R.id.nav_template)) {
+                        "quick" to R.id.nav_quick,"me" to R.id.nav_me,"management" to R.id.nav_template)) {
                         scenario.onActivity { it.findViewById<BottomNavigationView>(R.id.bottomNav).selectedItemId=id }
                         i.waitForIdleSync()
                         Thread.sleep(600) // Wait for layout, repository emissions and native transitions before capture.
                         scenario.onActivity {
                             assertEquals(id,it.findViewById<BottomNavigationView>(R.id.bottomNav).selectedItemId)
                             assertTrue(it.findViewById<View>(R.id.bottomNav).isShown)
-                            if (id == R.id.nav_inventory || id == R.id.nav_history) {
-                                val tag = if (id == R.id.nav_inventory) "tab_inventory" else "tab_history"
+                            if (id == R.id.nav_inventory) {
+                                val tag = "tab_inventory"
                                 val list = it.supportFragmentManager.findFragmentByTag(tag)!!.requireView().findViewById<View>(R.id.list)
                                 val landscape = it.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
                                 val minimumDp = if (landscape) 64 else 100
@@ -97,10 +97,19 @@ class BRedesignAcceptanceTest {
                             i.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
                             i.waitForIdleSync()
                         }
-                        if (theme == "light" && id == R.id.nav_history) {
+                        if (theme == "light" && id == R.id.nav_me) {
+                            // 历史记录已改为「我的 → 数据」下的二级页
+                            scenario.onActivity { it.findViewById<View>(R.id.rowHistory).performClick() }
+                            i.waitForIdleSync()
+                            Thread.sleep(500)
+                            scenario.onActivity {
+                                val page = it.supportFragmentManager.findFragmentByTag("history_page")
+                                assertNotNull("History must open from 我的", page)
+                                assertTrue(page!!.requireView().findViewById<View>(R.id.list).height > 0)
+                            }
                             var compact=false
                             scenario.onActivity {
-                                val root=it.supportFragmentManager.findFragmentByTag("tab_history")!!.requireView()
+                                val root=it.supportFragmentManager.findFragmentByTag("history_page")!!.requireView()
                                 val button=root.findViewById<View>(R.id.compactFilters)
                                 compact=button.isShown
                                 if (compact) button.performClick()
@@ -120,12 +129,16 @@ class BRedesignAcceptanceTest {
                                 i.waitForIdleSync()
                                 Thread.sleep(400)
                                 scenario.onActivity {
-                                    val input=it.supportFragmentManager.findFragmentByTag("tab_history")!!.requireView()
+                                    val input=it.supportFragmentManager.findFragmentByTag("history_page")!!.requireView()
                                         .findViewById<android.widget.EditText>(R.id.searchInput)
                                     assertEquals("Compact search survives recreation", "QA-B20", input.text.toString())
                                     input.setText("")
+                                    it.supportFragmentManager.popBackStackImmediate()
                                 }
+                            } else {
+                                scenario.onActivity { it.supportFragmentManager.popBackStackImmediate() }
                             }
+                            i.waitForIdleSync()
                         }
                     }
                 }

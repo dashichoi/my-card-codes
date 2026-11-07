@@ -52,7 +52,7 @@ class TemplateBodyEditorTest {
                 val savePosition = IntArray(2)
                 val tabsPosition = IntArray(2)
                 save.getLocationOnScreen(savePosition)
-                activity.findViewById<View>(R.id.templateTabs).getLocationOnScreen(tabsPosition)
+                activity.findViewById<View>(R.id.segmentTabs).getLocationOnScreen(tabsPosition)
                 assertTrue("Save belongs in the header, above template tabs", savePosition[1] < tabsPosition[1])
                 activity.findViewById<View>(R.id.templateBodyEdit).performClick()
             }

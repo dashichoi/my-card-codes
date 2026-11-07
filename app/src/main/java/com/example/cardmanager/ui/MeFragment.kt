@@ -42,17 +42,18 @@ class MeFragment : Fragment(R.layout.fragment_me) {
                 combine(
                     repository.observeCounts(),
                     repository.observeActiveTypes(),
+                    repository.observeShippedCount(),
                     repository.observeRecordCount()
-                ) { counts, types, records ->
+                ) { counts, types, shipped, records ->
                     val stock = counts.filter { it.status == CardStatus.UNUSED }.sumOf { it.count }
                     val pending = counts.filter { it.status == CardStatus.GENERATED }.sumOf { it.count }
-                    Triple(records, stock to pending, types.size)
-                }.collect { (records, stockPending, typeCount) ->
-                    binding.statTotal.text = records.toString()
+                    Triple(shipped to records, stock to pending, types.size)
+                }.collect { (shippedRecords, stockPending, typeCount) ->
+                    binding.statTotal.text = shippedRecords.first.toString()
                     binding.statStock.text = stockPending.first.toString()
                     binding.statPending.text = stockPending.second.toString()
                     binding.statTypes.text = typeCount.toString()
-                    binding.historyCount.text = records.toString()
+                    binding.historyCount.text = shippedRecords.second.toString()
                     binding.typeCount.text = typeCount.toString()
                     binding.appearanceValue.text = appearanceLabel(app.prefs.appearance)
                 }

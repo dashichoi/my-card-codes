@@ -17,7 +17,7 @@ class RealDeviceReadOnlySmokeTest {
     @Test fun existingDataFivePagesOpenWithoutBusinessMutations() {
         val i=InstrumentationRegistry.getInstrumentation()
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            for (id in listOf(R.id.nav_deliver,R.id.nav_inventory,R.id.nav_quick,R.id.nav_history,R.id.nav_template)) {
+            for (id in listOf(R.id.nav_deliver,R.id.nav_inventory,R.id.nav_quick,R.id.nav_me,R.id.nav_template)) {
                 scenario.onActivity { it.findViewById<BottomNavigationView>(R.id.bottomNav).selectedItemId=id }
                 i.waitForIdleSync()
                 Thread.sleep(700)
@@ -26,7 +26,7 @@ class RealDeviceReadOnlySmokeTest {
                     val tag=when(id) {
                         R.id.nav_inventory->"tab_inventory"
                         R.id.nav_quick->"tab_quick"
-                        R.id.nav_history->"tab_history"
+                        R.id.nav_me->"tab_me"
                         R.id.nav_template->"tab_template"
                         else->"tab_deliver"
                     }

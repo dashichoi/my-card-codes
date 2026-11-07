@@ -39,6 +39,10 @@ interface DeliveryRecordDao {
     @Query("SELECT COUNT(*) FROM delivery_records")
     fun observeCount(): Flow<Int>
 
+    /** 累计发货只统计已标记发货的记录，待确认任务不算。 */
+    @Query("SELECT COUNT(*) FROM delivery_records WHERE status = 'SHIPPED'")
+    fun observeShippedCount(): Flow<Int>
+
     @Query("SELECT COUNT(*) FROM delivery_records WHERE type = :type")
     suspend fun countByType(type: String): Int
 
