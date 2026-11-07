@@ -148,6 +148,7 @@
         android:layout_gravity="bottom"
         android:layout_marginHorizontal="20dp"
         android:layout_marginBottom="30dp"
+        android:gravity="center"
         android:text="@string/quick_new"
         android:textColor="@color/on_primary"
         android:textSize="13.5sp"
@@ -156,6 +157,9 @@
         app:cornerRadius="16dp"
         app:elevation="0dp"
         app:icon="@drawable/ic_plus"
+        app:iconGravity="textStart"
+        app:iconPadding="4dp"
+        app:iconSize="16dp"
         app:iconTint="@color/on_primary" />
 
     <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="bottom" android:gravity="center" android:layout_marginBottom="8dp" android:text="点击复制 · 编辑自动保存" android:textSize="11sp" android:textColor="@color/text_secondary"/>

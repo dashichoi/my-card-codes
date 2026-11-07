@@ -267,6 +267,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="56dp"
                     android:layout_marginBottom="4dp"
+                    android:gravity="center"
                     android:text="导入卡密"
                     android:textColor="@color/on_primary"
                     android:textSize="13.5sp"
@@ -275,6 +276,9 @@
                     app:cornerRadius="16dp"
                     app:elevation="0dp"
                     app:icon="@drawable/ic_plus"
+                    app:iconGravity="textStart"
+                    app:iconPadding="4dp"
+                    app:iconSize="16dp"
                     app:iconTint="@color/on_primary" />
         </LinearLayout>
     </LinearLayout>
