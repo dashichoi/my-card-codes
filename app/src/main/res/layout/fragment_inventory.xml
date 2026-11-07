@@ -210,7 +210,7 @@
                         android:layout_height="match_parent"
                         android:background="@android:color/transparent"
                         android:clipToPadding="false"
-                        android:paddingBottom="8dp"
+                        android:paddingBottom="96dp"
                         android:scrollbars="none" />
                 </com.google.android.material.card.MaterialCardView>
 
@@ -261,26 +261,31 @@
                 </LinearLayout>
 
             </FrameLayout>
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/fabImport"
-                    style="@style/Widget.CardManager.Button"
-                    android:layout_width="match_parent"
-                    android:layout_height="56dp"
-                    android:layout_marginBottom="4dp"
-                    android:gravity="center"
-                    android:text="导入卡密"
-                    android:textColor="@color/on_primary"
-                    android:textSize="13.5sp"
-                    android:textStyle="bold"
-                    app:backgroundTint="@color/brand_solid"
-                    app:cornerRadius="16dp"
-                    app:elevation="0dp"
-                    app:icon="@drawable/ic_plus"
-                    app:iconGravity="textStart"
-                    app:iconPadding="4dp"
-                    app:iconSize="16dp"
-                    app:iconTint="@color/on_primary" />
         </LinearLayout>
     </LinearLayout>
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/fabImport"
+        style="@style/Widget.CardManager.Button"
+        android:layout_width="wrap_content"
+        android:layout_height="48dp"
+        android:layout_gravity="bottom|end"
+        android:layout_marginEnd="20dp"
+        android:layout_marginBottom="24dp"
+        android:gravity="center"
+        android:paddingStart="18dp"
+        android:paddingEnd="20dp"
+        android:text="导入卡密"
+        android:textColor="@color/on_primary"
+        android:textSize="13.5sp"
+        android:textStyle="bold"
+        app:backgroundTint="@color/brand_solid"
+        app:cornerRadius="16dp"
+        app:elevation="4dp"
+        app:icon="@drawable/ic_plus"
+        app:iconGravity="textStart"
+        app:iconPadding="8dp"
+        app:iconSize="18dp"
+        app:iconTint="@color/on_primary" />
 
 </FrameLayout>

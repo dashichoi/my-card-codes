@@ -86,7 +86,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:clipToPadding="false"
-                    android:paddingBottom="88dp"
+                    android:paddingBottom="96dp"
                     android:scrollbars="none" />
 
                 <LinearLayout
@@ -143,24 +143,24 @@
     <com.google.android.material.button.MaterialButton
         android:id="@+id/fabNew"
         style="@style/Widget.CardManager.Button"
-        android:layout_width="match_parent"
+        android:layout_width="wrap_content"
         android:layout_height="48dp"
-        android:layout_gravity="bottom"
-        android:layout_marginHorizontal="20dp"
-        android:layout_marginBottom="30dp"
+        android:layout_gravity="bottom|end"
+        android:layout_marginEnd="20dp"
+        android:layout_marginBottom="24dp"
         android:gravity="center"
+        android:paddingStart="18dp"
+        android:paddingEnd="20dp"
         android:text="@string/quick_new"
         android:textColor="@color/on_primary"
         android:textSize="13.5sp"
         android:textStyle="bold"
         app:backgroundTint="@color/brand_solid"
         app:cornerRadius="16dp"
-        app:elevation="0dp"
+        app:elevation="4dp"
         app:icon="@drawable/ic_plus"
         app:iconGravity="textStart"
-        app:iconPadding="4dp"
-        app:iconSize="16dp"
+        app:iconPadding="8dp"
+        app:iconSize="18dp"
         app:iconTint="@color/on_primary" />
-
-    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="bottom" android:gravity="center" android:layout_marginBottom="8dp" android:text="点击复制 · 编辑自动保存" android:textSize="11sp" android:textColor="@color/text_secondary"/>
 </FrameLayout>
