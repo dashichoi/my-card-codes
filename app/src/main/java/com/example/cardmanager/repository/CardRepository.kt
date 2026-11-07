@@ -310,6 +310,12 @@ class CardRepository(private val db: AppDatabase, private val imageStore: ImageS
 
     suspend fun setQuickSnippetPinned(id: Long, pinned: Boolean) = quickDao.setPinned(id, pinned)
 
+    /** 写入示例快捷文案（首次启动用），已存在同名内容时跳过，避免重复堆积。 */
+    suspend fun seedQuickSnippets(items: List<QuickSnippet>): Int {
+        if (quickDao.getAll().isNotEmpty()) return 0
+        return quickDao.insertAll(items).size
+    }
+
     // ---------- 导入 / 删除 ----------
 
     suspend fun importCodes(type: String, raw: String, expiresAt: Long? = null): ImportOutcome {

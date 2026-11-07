@@ -54,20 +54,18 @@ class QuickSnippetAdapter(
         val images = item.imageNames()
         b.imagePreview.isVisible = images.isNotEmpty()
         b.thumbnail.load(images.firstOrNull()?.let { ImageStore(b.root.context).file(it) })
-        b.imageSummary.text = "${images.size} 张图片 · 点击查看"
-        b.imagePreview.setOnClickListener { onOpen(item) }
-        b.meta.text = if (images.isEmpty()) "文字 · 已保存" else "图文 · 已保存"
+        b.imageBadge.text = "${images.size} 张"
+        b.imageBadge.isVisible = images.size > 1
+        b.meta.text = if (images.isEmpty()) "文字 · 点击复制" else "图文 · ${images.size} 张图片 · 点击复制"
         if (item.isPinned) b.meta.text = b.root.context.getString(R.string.quick_pinned) + " · " + b.meta.text
         b.btnPin.contentDescription = b.root.context.getString(if (item.isPinned) R.string.quick_unpin else R.string.quick_pin)
         b.btnPin.imageTintList = ContextCompat.getColorStateList(b.root.context,
             if (item.isPinned) R.color.brand else R.color.text_tertiary)
         b.btnPin.setOnClickListener { onPin(item) }
-        b.root.setOnClickListener { onOpen(item) }
+        // 文字区点击直接复制，右侧缩略图点击进入图片与详情
+        b.root.setOnClickListener { onCopy(item) }
         b.btnEdit.setOnClickListener { onEdit(item) }
-        b.btnCopyText.text = if (item.content.isBlank() && item.imageNames().isNotEmpty()) "复制首张图片" else "复制文字"
-        b.btnCopyText.setOnClickListener { onCopy(item) }
-        b.btnDetails.text = if (item.imageNames().isNotEmpty()) "图片与详情" else "查看全文"
-        b.btnDetails.setOnClickListener { onOpen(item) }
+        b.imagePreview.setOnClickListener { onOpen(item) }
     }
 
     private object Diff : DiffUtil.ItemCallback<QuickSnippet>() {

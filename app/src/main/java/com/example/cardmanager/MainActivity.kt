@@ -210,6 +210,26 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
+    // ---------- 外观 ----------
+
+    fun showAppearanceDialog() {
+        val prefs = (application as CardManagerApp).prefs
+        val labels = arrayOf(
+            getString(R.string.appearance_system),
+            getString(R.string.appearance_light),
+            getString(R.string.appearance_dark)
+        )
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.appearance_title)
+            .setSingleChoiceItems(labels, prefs.appearance) { dialog, which ->
+                prefs.appearance = which
+                (application as CardManagerApp).applyAppearance()
+                dialog.dismiss()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
     // ---------- 备份 ----------
 
     fun showBackupDialog() {

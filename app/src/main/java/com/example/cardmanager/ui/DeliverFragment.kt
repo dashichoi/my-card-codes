@@ -427,11 +427,13 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
         PopupMenu(requireContext(), anchor).apply {
             menu.add(0, MENU_TYPE_NAMES, 0, R.string.type_names)
             menu.add(0, MENU_BACKUP, 1, R.string.template_backup)
-            menu.add(0, MENU_ABOUT, 2, R.string.about_title)
+            menu.add(0, MENU_APPEARANCE, 2, R.string.appearance_title)
+            menu.add(0, MENU_ABOUT, 3, R.string.about_title)
             setOnMenuItemClickListener { item ->
                 when (item.itemId) {
                     MENU_TYPE_NAMES -> (activity as? MainActivity)?.showTypeManagerDialog()
                     MENU_BACKUP -> (activity as? MainActivity)?.showBackupDialog()
+                    MENU_APPEARANCE -> (activity as? MainActivity)?.showAppearanceDialog()
                     MENU_ABOUT -> (activity as? MainActivity)?.showAbout()
                 }
                 true
@@ -442,6 +444,7 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
     private companion object {
         const val MENU_TYPE_NAMES = 1
         const val MENU_BACKUP = 2
+        const val MENU_APPEARANCE = 4
         const val MENU_ABOUT = 3
     }
 }

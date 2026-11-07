@@ -30,6 +30,15 @@ class AppPrefs(context: Context) {
         get() = sp.getBoolean(KEY_DEMO_DATA, false)
         set(value) { sp.edit().putBoolean(KEY_DEMO_DATA, value).apply() }
 
+    /** 0 = 跟随系统，1 = 浅色，2 = 深色。 */
+    var appearance: Int
+        get() = sp.getInt(KEY_APPEARANCE, 0)
+        set(value) { sp.edit().putInt(KEY_APPEARANCE, value).apply() }
+
+    var quickDemoAdded: Boolean
+        get() = sp.getBoolean(KEY_QUICK_DEMO, false)
+        set(value) { sp.edit().putBoolean(KEY_QUICK_DEMO, value).apply() }
+
     // ---------- 1.1.0 时代存在 SharedPreferences 里的类型名，仅用于一次性迁移 ----------
 
     fun legacyTypeName(type: String): String? =
@@ -45,5 +54,7 @@ class AppPrefs(context: Context) {
         const val KEY_TYPE = "selected_type"
         const val KEY_NAME_PREFIX = "type_name_"
         const val KEY_DEMO_DATA = "demo_data_added_124"
+        const val KEY_APPEARANCE = "appearance_mode"
+        const val KEY_QUICK_DEMO = "quick_demo_added_201"
     }
 }

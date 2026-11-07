@@ -255,4 +255,8 @@
     <string name="deliver_pending_stock">当前卡密已预留 · 后面还有 %1$d 张待发送</string>
     <string name="deliver_next_stock">共 %1$d 张可用 · 按到期时间优先取出</string>
     <string name="deliver_type_counts">待确认发货 %1$d · 已发货 %2$d</string>
+    <string name="appearance_title">外观</string>
+    <string name="appearance_system">跟随系统</string>
+    <string name="appearance_light">浅色</string>
+    <string name="appearance_dark">深色</string>
 </resources>
