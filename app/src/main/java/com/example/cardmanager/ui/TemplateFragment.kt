@@ -145,7 +145,8 @@ class TemplateFragment : Fragment(R.layout.fragment_template) {
         body.removeAllViews(); binding.editorScroll.scrollTo(0, 0); binding.btnSave.isVisible = false
         binding.templateSaveState.text = "统一管理，按需不同"
         if (managementHome) { baseTemplate = null; renderManagementHome(body); return }
-        body.addView(button("‹ 返回管理") { returnToManagement() })
+        // 编辑页自己带一条返回入口，这里只在列表页显示，避免两条叠在一起
+        if (editing.isEmpty()) body.addView(backButton("‹ 返回管理") { returnToManagement() })
         if (typeTab && editing.isEmpty()) { renderTypes(body); return }
         val value = restored ?: rows.firstOrNull { it.type == editing }
         if (value == null && editing == TemplatePolicy.SHARED) {
@@ -310,9 +311,10 @@ class TemplateFragment : Fragment(R.layout.fragment_template) {
     private fun renderEditor(value: CardTemplate) {
         val body = binding.templateBody
         body.removeAllViews()
-        body.addView(button("‹ 返回管理") { returnToManagement() })
         val common = editing == TemplatePolicy.SHARED
-        if (!common) body.addView(button("‹ 返回类型列表") { navigate { editing = ""; baseTemplate = null; render() } })
+        // 只保留一条返回入口，避免「返回管理」「返回类型列表」两条叠在一起
+        if (common) body.addView(backButton("‹ 返回管理") { returnToManagement() })
+        else body.addView(backButton("‹ 返回类型列表") { navigate { editing = ""; baseTemplate = null; render() } })
         body.addView(label(if (common) "一份模板，统一管理" else types.firstOrNull { it.key == editing }?.name ?: editing, 23f, true))
         val count = rows.count { it.type != TemplatePolicy.SHARED && (it.inheritContent || it.inheritTutorial || it.inheritDisclaimer) }
         body.addView(label(if (common) "$count 个类型正在跟随 · 单独设置的项目不受影响" else if (shared == null) "保留原设置。先保存通用模板，即可开启跟随。" else "关闭「单独设置」即可跟随通用模板。", 13f, secondary = true))
@@ -580,6 +582,14 @@ class TemplateFragment : Fragment(R.layout.fragment_template) {
         text = value; textSize = size; setTextColor(color(if (secondary) R.color.text_secondary else R.color.text_primary))
         if (bold) setTypeface(typeface, Typeface.BOLD)
         setLineSpacing(dp(3).toFloat(), 1f); layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8); bottomMargin = dp(4) }
+    }
+    private fun backButton(title: String, click: () -> Unit) = MaterialButton(requireContext(), null,
+        com.google.android.material.R.attr.borderlessButtonStyle).apply {
+        text = title; isAllCaps = false; minHeight = dp(40); textSize = 14f
+        gravity = android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL
+        setPadding(0, 0, 0, 0)
+        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(2); bottomMargin = dp(2) }
+        setOnClickListener { if (!busy) click() }
     }
     private fun button(title: String, primary: Boolean = false, click: () -> Unit) = MaterialButton(requireContext(), null,
         if (primary) com.google.android.material.R.attr.materialButtonStyle else com.google.android.material.R.attr.borderlessButtonStyle).apply {

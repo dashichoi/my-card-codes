@@ -34,7 +34,8 @@
     <color name="amber_line">#6B5220</color>
     <color name="amber_card">#1F1A10</color>
 
-    <color name="me_hero">#1E1B4B</color>
+    <color name="me_hero">#3B34C4</color>
+    <color name="hero_divider">#33FFFFFF</color>
 
     <!-- 工作台 hero 卡：夜间同样保持深靛蓝底 + 白字 -->
     <color name="hero_bg">#3B34C4</color>
