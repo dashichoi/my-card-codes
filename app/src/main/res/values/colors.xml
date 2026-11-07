@@ -41,6 +41,13 @@
 
     <color name="me_hero">#111318</color>
 
+    <!-- 工作台 hero 卡：两种模式都保持深靛蓝底 + 白字，避免夜间模式反色不可读 -->
+    <color name="hero_bg">#4F46E5</color>
+    <color name="hero_on">#FFFFFF</color>
+    <color name="hero_on_dim">#DDE0FB</color>
+    <color name="hero_btn_bg">#FFFFFF</color>
+    <color name="hero_btn_fg">#4338CA</color>
+
     <color name="hero_muted">#DDE0FB</color>
     <color name="hero_tag_bg">#33FFFFFF</color>
 

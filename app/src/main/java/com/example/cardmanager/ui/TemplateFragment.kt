@@ -28,7 +28,6 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
-import com.google.android.material.tabs.TabLayout
 import com.google.gson.Gson
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.combine
@@ -62,19 +61,13 @@ class TemplateFragment : Fragment(R.layout.fragment_template) {
             baseTemplate = it.getString("baseTemplate")?.let { json -> Gson().fromJson(json, CardTemplate::class.java) }
             pendingDraft = it.getString("draft")?.let { json -> Gson().fromJson(json, CardTemplate::class.java) }
         }
-        binding.templateTabs.apply {
-            addTab(newTab().setText("通用模板")); addTab(newTab().setText("类型单独设置"))
-            addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
-                override fun onTabSelected(tab: TabLayout.Tab) {
-                    if (syncing) return
-                    navigate { typeTab = tab.position == 1; editing = if (typeTab) "" else TemplatePolicy.SHARED; baseTemplate = null; render() }
-                    syncTabs()
-                }
-                override fun onTabUnselected(tab: TabLayout.Tab) {}
-                override fun onTabReselected(tab: TabLayout.Tab) {
-                    if (!syncing && tab.position == 1 && editing.isNotEmpty()) navigate { editing = ""; baseTemplate = null; render() }
-                }
-            })
+        binding.segGeneral.setOnClickListener {
+            if (syncing) return@setOnClickListener
+            navigate { typeTab = false; editing = TemplatePolicy.SHARED; baseTemplate = null; render() }
+        }
+        binding.segTypes.setOnClickListener {
+            if (syncing) return@setOnClickListener
+            navigate { typeTab = true; editing = ""; baseTemplate = null; render() }
         }
         editorLayoutListener = android.view.ViewTreeObserver.OnGlobalLayoutListener { revealFocusedField() }
         editorLayoutListener?.let { view.viewTreeObserver.addOnGlobalLayoutListener(it) }
@@ -131,12 +124,21 @@ class TemplateFragment : Fragment(R.layout.fragment_template) {
         navigate { managementHome = false; typeTab = true; editing = type; baseTemplate = null; render() }
     }
     private fun syncTabs() {
-        syncing = true; binding.templateTabs.getTabAt(if (typeTab) 1 else 0)?.select(); syncing = false
+        syncing = true
+        val general = !typeTab
+        fun paint(seg: TextView, selected: Boolean) {
+            seg.setBackgroundResource(if (selected) R.drawable.bg_segment_selected else android.R.color.transparent)
+            seg.setTextColor(color(if (selected) R.color.brand else R.color.text_secondary))
+            seg.setTypeface(seg.typeface, if (selected) Typeface.BOLD else Typeface.NORMAL)
+        }
+        paint(binding.segGeneral, general)
+        paint(binding.segTypes, !general)
+        syncing = false
     }
     private fun render(restored: CardTemplate? = null) {
         if (_binding == null) return
         syncTabs(); fields = emptyList()
-        binding.templateTabs.isVisible = !managementHome
+        binding.segmentTabs.isVisible = !managementHome
         binding.templateSaveState.isVisible = !managementHome
         val body = binding.templateBody
         body.setPadding(dp(20), dp(if (managementHome) 0 else 20), dp(20), dp(20))
@@ -171,29 +173,59 @@ class TemplateFragment : Fragment(R.layout.fragment_template) {
     }
     private fun renderManagementHome(body: LinearLayout) {
         binding.templateSaveState.text = "文案、类型与本机数据"
+        val followerCount = rows.count { it.type != TemplatePolicy.SHARED && (it.inheritContent || it.inheritTutorial || it.inheritDisclaimer) }
+
+        // ① 通用模板 hero 卡：深靛蓝底 + 使用中徽章 + 高亮卡密预览 + 白色主按钮
         val hero = column().apply {
-            addView(label("通用发货模板", 24f, true))
-            addView(label("统一维护，多种类型共用。\n需要差异时，再为类型单独设置。", 15f, secondary = true))
-            addView(button("编辑通用模板", true) {
-                managementHome = false; typeTab = false; editing = TemplatePolicy.SHARED; render()
+            setPadding(dp(18), dp(16), dp(18), dp(16))
+            addView(LinearLayout(requireContext()).apply {
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                addView(TextView(requireContext()).apply {
+                    text = "使用中"; textSize = 12f; typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(color(R.color.hero_on))
+                    setBackgroundResource(R.drawable.bg_pill)
+                    backgroundTintList = android.content.res.ColorStateList.valueOf(color(R.color.hero_tag_bg))
+                    setPadding(dp(10), dp(4), dp(10), dp(4))
+                })
+                addView(TextView(requireContext()).apply {
+                    text = "$followerCount 个类型跟随"; textSize = 12f
+                    setTextColor(color(R.color.hero_on_dim))
+                    layoutParams = LinearLayout.LayoutParams(-2, -2).apply { gravity = android.view.Gravity.CENTER_VERTICAL }
+                }, LinearLayout.LayoutParams(-2, -2).apply { gravity = android.view.Gravity.END; weight = 1f })
+            })
+            addView(heroLabel("通用发货模板", 22f, true), LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(12) })
+            addView(heroLabel("统一维护，多种类型共用一份发货文案", 13f, dim = true))
+            addView(TextView(requireContext()).apply {
+                val source = shared ?: Defaults.template(TemplatePolicy.SHARED, "通用")
+                text = highlightCode(TemplateRenderer.render(source, "ABCD-1234-EFGH").fullText, "ABCD-1234-EFGH")
+                textSize = 13f
+                setTextColor(color(R.color.text_primary))
+                setBackgroundResource(R.drawable.bg_template_preview)
+                setPadding(dp(14), dp(12), dp(14), dp(12))
+                setLineSpacing(dp(3).toFloat(), 1.2f)
+                layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) }
+            })
+            addView(MaterialButton(requireContext(), null, com.google.android.material.R.attr.materialButtonStyle).apply {
+                text = "编辑通用模板"; isAllCaps = false; minHeight = dp(48)
+                backgroundTintList = android.content.res.ColorStateList.valueOf(color(R.color.hero_btn_bg))
+                setTextColor(color(R.color.hero_btn_fg)); iconTint = android.content.res.ColorStateList.valueOf(color(R.color.hero_btn_fg))
+                cornerRadius = dp(12); textSize = 15f
+                layoutParams = LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(14) }
+                setOnClickListener { if (!busy) { managementHome = false; typeTab = false; editing = TemplatePolicy.SHARED; render() } }
+            })
+            addView(MaterialButton(requireContext(), null, com.google.android.material.R.attr.borderlessButtonStyle).apply {
+                text = "管理适用类型  ›"; isAllCaps = false; minHeight = dp(40); textSize = 13f
+                setTextColor(color(R.color.hero_on_dim))
+                layoutParams = LinearLayout.LayoutParams(-2, -2).apply { gravity = android.view.Gravity.CENTER_HORIZONTAL }
+                setOnClickListener { if (!busy) { managementHome = false; typeTab = true; editing = ""; render() } }
             })
         }
         body.addView(card(hero).apply {
-            setCardBackgroundColor(color(R.color.brand))
-            strokeColor = color(R.color.brand)
+            setCardBackgroundColor(color(R.color.hero_bg))
+            strokeColor = color(R.color.hero_bg)
         })
-        for (index in 0 until hero.childCount) {
-            val child = hero.getChildAt(index)
-            if (child is MaterialButton) {
-                child.backgroundTintList = android.content.res.ColorStateList.valueOf(color(R.color.surface_card))
-                child.setTextColor(color(R.color.brand))
-                child.cornerRadius = dp(10)
-                child.insetTop = 0; child.insetBottom = 0
-                child.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(48)).apply {
-                    gravity = android.view.Gravity.START; topMargin = dp(12)
-                }
-            } else if (child is TextView) child.setTextColor(color(R.color.on_primary))
-        }
+
+        // ② 按类型单独设置
         val typeHeading = LinearLayout(requireContext()).apply { gravity = android.view.Gravity.CENTER_VERTICAL }
         typeHeading.addView(label("按类型单独设置", 18f, true), LinearLayout.LayoutParams(0, -2, 1f))
         typeHeading.addView(button("查看全部  ›") {
@@ -202,9 +234,12 @@ class TemplateFragment : Fragment(R.layout.fragment_template) {
         body.addView(typeHeading)
         types.take(2).forEach { type ->
             val row = rows.firstOrNull { it.type == type.key }
-            val summary = if (row == null) "尚未设置" else listOf(
-                "正文" to row.inheritContent, "教程" to row.inheritTutorial, "声明" to row.inheritDisclaimer
-            ).joinToString(" · ") { (name, follows) -> name + if (follows) "跟随" else "独立" }
+            val own = row?.let { listOfNotNull(if (!it.inheritContent) "正文" else null, if (!it.inheritTutorial) "教程" else null, if (!it.inheritDisclaimer) "声明" else null) }.orEmpty()
+            val summary = when {
+                row == null -> "尚未设置 · 跟随通用"
+                own.isEmpty() -> "类型 · 全部跟随通用"
+                else -> "类型 · 单独设置：${own.joinToString("、")}"
+            }
             val inside = column().apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
                 setPadding(dp(16), dp(10), dp(16), dp(10))
@@ -217,7 +252,7 @@ class TemplateFragment : Fragment(R.layout.fragment_template) {
                 }, LinearLayout.LayoutParams(0, -2, 1f))
                 addView(android.widget.ImageView(requireContext()).apply {
                     setImageResource(R.drawable.ic_chevron_right)
-                    imageTintList = android.content.res.ColorStateList.valueOf(color(R.color.brand))
+                    imageTintList = android.content.res.ColorStateList.valueOf(color(R.color.text_tertiary))
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 }, LinearLayout.LayoutParams(dp(24), dp(24)).apply { leftMargin = dp(8) })
             }
@@ -227,36 +262,45 @@ class TemplateFragment : Fragment(R.layout.fragment_template) {
                 setOnClickListener { switchType(type.key) }
             })
         }
-        body.addView(label("常用管理", 18f, true))
-        val utilities = android.widget.GridLayout(requireContext()).apply { columnCount = 2 }
-        fun utility(title: String, detail: String, icon: Int, action: () -> Unit) {
-            val content = column().apply {
-                setPadding(dp(16), dp(14), dp(16), dp(14))
-                addView(android.widget.ImageView(requireContext()).apply {
-                    setImageResource(icon)
-                    imageTintList = android.content.res.ColorStateList.valueOf(color(R.color.brand))
-                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                }, LinearLayout.LayoutParams(dp(22), dp(22)))
-                addView(label(title, 15f, true).apply {
-                    layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8); bottomMargin = dp(4) }
-                })
-                addView(label(detail, 12f, secondary = true).apply { layoutParams = LinearLayout.LayoutParams(-1, -2) })
-            }
-            utilities.addView(card(content).apply {
-                layoutParams = android.widget.GridLayout.LayoutParams().apply {
-                    width = 0; columnSpec = android.widget.GridLayout.spec(android.widget.GridLayout.UNDEFINED, 1f)
-                    setMargins(dp(3), dp(6), dp(3), 0)
-                }
-                minimumHeight = dp(110); isClickable = true; isFocusable = true
-                contentDescription = "$title，$detail"; setOnClickListener { action() }
-            })
-        }
-        utility("类型管理", "新增、改名与停用", R.drawable.ic_nav_inventory) { (activity as? MainActivity)?.showTypeManagerDialog() }
-        utility("数据备份与恢复", "建议导入后备份", R.drawable.ic_download) { (activity as? MainActivity)?.showBackupDialog() }
-        utility("偏好设置与数据说明", "取卡与系统外观", R.drawable.ic_nav_template) { showDataPreferences() }
-        utility("关于应用", "版本与离线存储", R.drawable.ic_check) { (activity as? MainActivity)?.showAbout() }
-        body.addView(utilities)
+
+        // ③ 虚线新建卡：为类型单独设置
+        body.addView(TextView(requireContext()).apply {
+            text = "＋ 为类型单独设置"
+            textSize = 15f; typeface = Typeface.DEFAULT_BOLD
+            setTextColor(color(R.color.brand))
+            gravity = android.view.Gravity.CENTER
+            setBackgroundResource(R.drawable.bg_dashed_add)
+            isClickable = true; isFocusable = true
+            contentDescription = "为类型单独设置模板"
+            layoutParams = LinearLayout.LayoutParams(-1, dp(56)).apply { topMargin = dp(12) }
+            setOnClickListener { if (!busy) { managementHome = false; typeTab = true; editing = ""; render() } }
+        })
         body.addView(label("手机业务数据需单独备份，不随 Gitee 同步", 13f, secondary = true))
+    }
+
+    /** hero 卡上的文字：主文字用 hero_on，次级用 hero_on_dim。 */
+    private fun heroLabel(value: String, size: Float, bold: Boolean = false, dim: Boolean = false) = TextView(requireContext()).apply {
+        text = value; textSize = size
+        setTextColor(color(if (dim) R.color.hero_on_dim else R.color.hero_on))
+        if (bold) setTypeface(typeface, Typeface.BOLD)
+        setLineSpacing(dp(3).toFloat(), 1f)
+        layoutParams = LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(if (dim) 4 else 0) }
+    }
+
+    /** 预览文案高亮：卡密位置加主题色底 + 深色字，与工作台一致。 */
+    private fun highlightCode(text: String, code: String): CharSequence {
+        val builder = android.text.SpannableStringBuilder(text)
+        if (code.isNotBlank()) {
+            var index = text.indexOf(code)
+            while (index >= 0) {
+                builder.setSpan(android.text.style.BackgroundColorSpan(color(R.color.brand_container)),
+                    index, index + code.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                builder.setSpan(android.text.style.ForegroundColorSpan(color(R.color.brand_deep)),
+                    index, index + code.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                index = text.indexOf(code, index + code.length)
+            }
+        }
+        return builder
     }
     private fun showDataPreferences() {
         MaterialAlertDialogBuilder(requireContext()).setTitle("偏好设置与数据说明")

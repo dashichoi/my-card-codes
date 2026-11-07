@@ -35,8 +35,15 @@
 
     <color name="me_hero">#1E1B4B</color>
 
+    <!-- 工作台 hero 卡：夜间同样保持深靛蓝底 + 白字 -->
+    <color name="hero_bg">#3B34C4</color>
+    <color name="hero_on">#FFFFFF</color>
+    <color name="hero_on_dim">#C7D2FE</color>
+    <color name="hero_btn_bg">#FFFFFF</color>
+    <color name="hero_btn_fg">#4338CA</color>
+
     <color name="hero_muted">#2E2A6E</color>
-    <color name="hero_tag_bg">#33000000</color>
+    <color name="hero_tag_bg">#33FFFFFF</color>
 
     <color name="scrim">#99000000</color>
 </resources>

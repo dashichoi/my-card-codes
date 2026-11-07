@@ -146,7 +146,6 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
     }
 
     private fun render(state: DeliverUiState) {
-        val density = resources.displayMetrics.density
         binding.typePicker.bind(state.currentTypeName, state.unused)
         binding.typePicker.isEnabled = !state.busy
 
@@ -185,7 +184,7 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
             binding.previewTag.text = "手动选择"
         }
         val tagBg = if (record != null) R.color.amber_bg else R.color.hero_tag_bg
-        val tagFg = if (record != null) R.color.amber_text else R.color.on_primary
+        val tagFg = if (record != null) R.color.amber_text else R.color.hero_on
         binding.previewTag.backgroundTintList = ContextCompat.getColorStateList(requireContext(), tagBg)
         binding.previewTag.setTextColor(ContextCompat.getColor(requireContext(), tagFg))
 
@@ -221,13 +220,6 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
         binding.btnPrimary.isEnabled = !state.busy && state.type.isNotEmpty()
         binding.btnMarkShipped.isVisible = record != null
         binding.btnMarkShipped.isEnabled = !state.busy
-        val primaryBg = if (record != null) R.color.surface_card else R.color.brand
-        val primaryFg = if (record != null) R.color.text_primary else R.color.on_primary
-        binding.btnPrimary.backgroundTintList = ContextCompat.getColorStateList(requireContext(), primaryBg)
-        binding.btnPrimary.setTextColor(ContextCompat.getColor(requireContext(), primaryFg))
-        binding.btnPrimary.iconTint = ContextCompat.getColorStateList(requireContext(), primaryFg)
-        binding.btnPrimary.strokeWidth = if (record != null) density.toInt().coerceAtLeast(1) else 0
-        binding.btnPrimary.strokeColor = ContextCompat.getColorStateList(requireContext(), R.color.outline)
         binding.actionNote.text = getString(
             if (record != null) R.string.deliver_note_generated else R.string.deliver_note_idle
         )

@@ -110,7 +110,7 @@
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                app:cardBackgroundColor="@color/brand" app:cardCornerRadius="22dp"
+                app:cardBackgroundColor="@color/hero_bg" app:cardCornerRadius="22dp"
                 app:cardElevation="0dp" app:strokeWidth="0dp">
 
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
@@ -120,16 +120,16 @@
                         android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" />
 
                     <TextView android:id="@+id/ticketType" android:layout_width="match_parent"
-                        android:layout_height="wrap_content" android:textColor="@color/hero_muted" android:textSize="13sp" />
+                        android:layout_height="wrap_content" android:textColor="@color/hero_on_dim" android:textSize="13sp" />
 
                     <TextView android:id="@+id/ticketCode" android:layout_width="match_parent"
                         android:layout_height="wrap_content" android:layout_marginTop="10dp"
-                        android:fontFamily="monospace" android:textColor="@color/on_primary"
+                        android:fontFamily="monospace" android:textColor="@color/hero_on"
                         android:textSize="21sp" android:textStyle="bold" android:textIsSelectable="true" />
 
                     <TextView android:id="@+id/ticketExpiry" android:layout_width="match_parent"
                         android:layout_height="wrap_content" android:layout_marginTop="10dp"
-                        android:textColor="@color/hero_muted" android:textSize="12sp" />
+                        android:textColor="@color/hero_on_dim" android:textSize="12sp" />
 
                     <com.example.cardmanager.ui.view.TicketDividerView android:layout_width="match_parent" android:layout_height="12dp"
                         android:layout_marginTop="12dp" android:layout_marginStart="-14dp" android:layout_marginEnd="-14dp" />
@@ -137,7 +137,7 @@
                     <LinearLayout android:layout_width="match_parent" android:layout_height="48dp"
                         android:orientation="horizontal" android:gravity="center_vertical">
                         <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
-                            android:text="发货文案" android:textStyle="bold" android:textColor="@color/on_primary" android:textSize="15sp" />
+                            android:text="发货文案" android:textStyle="bold" android:textColor="@color/hero_on" android:textSize="15sp" />
                     </LinearLayout>
 
                     <com.google.android.material.card.MaterialCardView
@@ -186,7 +186,7 @@
                                     android:paddingEnd="9dp"
                                     android:paddingBottom="3dp"
                                     android:text="@string/deliver_tag_example"
-                                    android:textColor="@color/on_primary"
+                                    android:textColor="@color/hero_on"
                                     android:textSize="12sp"
                                     android:textStyle="bold" />
                             </LinearLayout>
@@ -215,11 +215,11 @@
                         android:layout_width="match_parent"
                         android:layout_height="52dp"
                         android:layout_marginTop="14dp"
-                        android:backgroundTint="@color/surface_card"
+                        android:backgroundTint="@color/hero_btn_bg"
                         android:text="@string/deliver_generate"
-                        android:textColor="@color/brand"
+                        android:textColor="@color/hero_btn_fg"
                         app:icon="@drawable/ic_copy"
-                        app:iconTint="@color/brand" />
+                        app:iconTint="@color/hero_btn_fg" />
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -233,7 +233,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="40dp"
                             android:text="指定卡密"
-                            android:textColor="@color/on_primary"
+                            android:textColor="@color/hero_on"
                             android:textSize="12sp" />
 
                         <com.google.android.material.button.MaterialButton
@@ -243,7 +243,7 @@
                             android:layout_height="40dp"
                             android:layout_marginStart="12dp"
                             android:text="编辑模板"
-                            android:textColor="@color/on_primary"
+                            android:textColor="@color/hero_on"
                             android:textSize="12sp" />
                     </LinearLayout>
                 </LinearLayout>
