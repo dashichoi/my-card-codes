@@ -294,7 +294,6 @@ class TemplateFragment : Fragment(R.layout.fragment_template) {
             layoutParams = LinearLayout.LayoutParams(-1, dp(56)).apply { topMargin = dp(12) }
             setOnClickListener { if (!busy) { managementHome = false; typeTab = true; editing = ""; render() } }
         })
-        body.addView(label("手机业务数据需单独备份，不随 Gitee 同步", 13f, secondary = true))
     }
 
     /** hero 卡上的文字：主文字用 hero_on，次级用 hero_on_dim。 */
