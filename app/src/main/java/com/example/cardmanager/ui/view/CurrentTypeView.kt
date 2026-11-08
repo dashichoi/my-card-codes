@@ -47,30 +47,29 @@ class CurrentTypeView @JvmOverloads constructor(context:Context,attrs:AttributeS
         },LinearLayout.LayoutParams(0,-2,1f))
         row.addView(LinearLayout(context).apply {
             orientation=LinearLayout.VERTICAL;gravity=Gravity.END
-            addView(count)
+            addView(count,LinearLayout.LayoutParams(-2,-2).apply { gravity=Gravity.END })
+            // 文字与箭头同一行，箭头笔画撑满图标框，右边缘与上一行严格对齐
             addView(LinearLayout(context).apply {
                 orientation=LinearLayout.HORIZONTAL
                 gravity=Gravity.END or Gravity.CENTER_VERTICAL
-                setPadding((10*d).toInt(),(4*d).toInt(),(8*d).toInt(),(4*d).toInt())
-                setBackgroundResource(R.drawable.bg_pill)
-                backgroundTintList=android.content.res.ColorStateList.valueOf(
-                    ContextCompat.getColor(context,R.color.brand_container))
-                layoutParams=LinearLayout.LayoutParams(-2,-2).apply { topMargin=(4*d).toInt() }
+                setPadding(0,(5*d).toInt(),0,0)
                 addView(TextView(context).apply {
-                    text="切换类型";textSize=if(compact)11.5f else 12.5f
+                    text="切换类型"
+                    textSize=if(compact)12f else 13f
                     setTypeface(typeface,Typeface.BOLD)
                     setTextColor(ContextCompat.getColor(context,R.color.brand_deep))
+                    includeFontPadding=false
                 })
                 addView(android.widget.ImageView(context).apply {
-                    setImageResource(R.drawable.ic_chevron_down)
+                    setImageResource(R.drawable.ic_chevron_down_edge)
                     imageTintList=android.content.res.ColorStateList.valueOf(ContextCompat.getColor(context,R.color.brand_deep))
                     contentDescription=null
-                    scaleType=android.widget.ImageView.ScaleType.FIT_CENTER
-                    translationY=-1f*d
-                },LinearLayout.LayoutParams((14*d).toInt(),(14*d).toInt()).apply {
-                    marginStart=(1*d).toInt();gravity=Gravity.CENTER_VERTICAL
+                    scaleType=android.widget.ImageView.ScaleType.FIT_XY
+                    translationY=-0.5f*d
+                },LinearLayout.LayoutParams((11*d).toInt(),(11*d).toInt()).apply {
+                    marginStart=(2*d).toInt();gravity=Gravity.CENTER_VERTICAL
                 })
-            },LinearLayout.LayoutParams(-2,-2))
+            },LinearLayout.LayoutParams(-2,-2).apply { gravity=Gravity.END })
         },LinearLayout.LayoutParams(-2,-2).apply { marginStart=(12*d).toInt() })
         addView(row,LayoutParams(-1,-2))
     }
