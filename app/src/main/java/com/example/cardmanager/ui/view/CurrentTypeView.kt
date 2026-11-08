@@ -48,11 +48,29 @@ class CurrentTypeView @JvmOverloads constructor(context:Context,attrs:AttributeS
         row.addView(LinearLayout(context).apply {
             orientation=LinearLayout.VERTICAL;gravity=Gravity.END
             addView(count)
-            addView(TextView(context).apply {
-                text="切换类型 ⌄";textSize=if(compact)12f else 14f
-                setTextColor(ContextCompat.getColor(context,R.color.brand))
-                setPadding(0,(4*d).toInt(),0,0)
-            })
+            addView(LinearLayout(context).apply {
+                orientation=LinearLayout.HORIZONTAL
+                gravity=Gravity.END or Gravity.CENTER_VERTICAL
+                setPadding((10*d).toInt(),(4*d).toInt(),(8*d).toInt(),(4*d).toInt())
+                setBackgroundResource(R.drawable.bg_pill)
+                backgroundTintList=android.content.res.ColorStateList.valueOf(
+                    ContextCompat.getColor(context,R.color.brand_container))
+                layoutParams=LinearLayout.LayoutParams(-2,-2).apply { topMargin=(4*d).toInt() }
+                addView(TextView(context).apply {
+                    text="切换类型";textSize=if(compact)11.5f else 12.5f
+                    setTypeface(typeface,Typeface.BOLD)
+                    setTextColor(ContextCompat.getColor(context,R.color.brand_deep))
+                })
+                addView(android.widget.ImageView(context).apply {
+                    setImageResource(R.drawable.ic_chevron_down)
+                    imageTintList=android.content.res.ColorStateList.valueOf(ContextCompat.getColor(context,R.color.brand_deep))
+                    contentDescription=null
+                    scaleType=android.widget.ImageView.ScaleType.FIT_CENTER
+                    translationY=-1f*d
+                },LinearLayout.LayoutParams((14*d).toInt(),(14*d).toInt()).apply {
+                    marginStart=(1*d).toInt();gravity=Gravity.CENTER_VERTICAL
+                })
+            },LinearLayout.LayoutParams(-2,-2))
         },LinearLayout.LayoutParams(-2,-2).apply { marginStart=(12*d).toInt() })
         addView(row,LayoutParams(-1,-2))
     }
