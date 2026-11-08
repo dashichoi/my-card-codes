@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:background="@color/surface">
  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:paddingHorizontal="12dp">
-  <com.google.android.material.button.MaterialButton android:id="@+id/bulkClose" style="@style/Widget.Material3.Button.TextButton" android:layout_width="wrap_content" android:layout_height="48dp" android:text="完成"/>
+  <com.google.android.material.button.MaterialButton android:id="@+id/bulkClose" style="@style/Widget.CardManager.DialogAction" android:layout_width="wrap_content" android:layout_height="48dp" android:text="完成"/>
   <TextView android:id="@+id/bulkTitle" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:textSize="17sp" android:textStyle="bold" android:textColor="@color/text_primary"/>
-  <com.google.android.material.button.MaterialButton android:id="@+id/bulkSelectAll" style="@style/Widget.Material3.Button.TextButton" android:layout_width="wrap_content" android:layout_height="48dp" android:text="全选"/>
+  <com.google.android.material.button.MaterialButton android:id="@+id/bulkSelectAll" style="@style/Widget.CardManager.DialogAction.Muted" android:layout_width="wrap_content" android:layout_height="48dp" android:text="全选"/>
  </LinearLayout>
  <TextView android:id="@+id/bulkSummary" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingHorizontal="20dp" android:paddingVertical="12dp" android:textSize="13sp" android:textColor="@color/text_secondary" android:accessibilityLiveRegion="polite"/>
  <ListView android:id="@+id/bulkList" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:choiceMode="multipleChoice" android:divider="@color/outline" android:dividerHeight="1dp" android:scrollbars="none" android:clipToPadding="false" android:paddingBottom="4dp"/>

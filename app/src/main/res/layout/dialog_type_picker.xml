@@ -5,7 +5,7 @@
         android:paddingStart="20dp" android:paddingEnd="12dp">
         <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="选择类型"
             android:textSize="20sp" android:textStyle="bold" android:textColor="@color/text_primary" />
-        <com.google.android.material.button.MaterialButton android:id="@+id/typePickerClose" style="@style/Widget.Material3.Button.TextButton"
+        <com.google.android.material.button.MaterialButton android:id="@+id/typePickerClose" style="@style/Widget.CardManager.DialogAction.Muted"
             android:layout_width="wrap_content" android:layout_height="48dp" android:text="取消" />
     </LinearLayout>
     <EditText android:id="@+id/typeSearchInput" android:layout_width="match_parent" android:layout_height="46dp"

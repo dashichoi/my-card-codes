@@ -3,9 +3,9 @@
  android:layout_width="match_parent" android:layout_height="wrap_content"
  android:orientation="vertical" android:background="@color/surface" android:paddingTop="6dp">
  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingHorizontal="12dp" android:gravity="center_vertical">
-  <com.google.android.material.button.MaterialButton android:id="@+id/importCancel" style="@style/Widget.Material3.Button.TextButton" android:layout_width="wrap_content" android:layout_height="48dp" android:text="取消"/>
+  <com.google.android.material.button.MaterialButton android:id="@+id/importCancel" style="@style/Widget.CardManager.DialogAction.Muted" android:layout_width="wrap_content" android:layout_height="48dp" android:text="取消"/>
   <TextView android:id="@+id/title" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:textColor="@color/text_primary" android:textSize="17sp" android:textStyle="bold" android:maxLines="2"/>
-  <com.google.android.material.button.MaterialButton android:id="@+id/importConfirm" style="@style/Widget.Material3.Button.TextButton" android:layout_width="wrap_content" android:layout_height="48dp" android:text="导入"/>
+  <com.google.android.material.button.MaterialButton android:id="@+id/importConfirm" style="@style/Widget.CardManager.DialogAction" android:layout_width="wrap_content" android:layout_height="48dp" android:text="导入"/>
  </LinearLayout>
  <com.google.android.material.button.MaterialButton android:id="@+id/expiry" style="@style/Widget.CardManager.Button.Outlined" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="52dp" android:layout_marginHorizontal="20dp" android:layout_marginTop="4dp" android:text="到期时间：不设置"/>
  <TextView android:id="@+id/importHint" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingHorizontal="20dp" android:paddingVertical="8dp" android:text="@string/import_hint" android:textColor="@color/text_secondary" android:textSize="12sp"/>

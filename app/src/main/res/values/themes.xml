@@ -108,6 +108,25 @@
         <item name="android:textColor">@color/brand</item>
     </style>
 
+    <!-- 弹窗顶栏动作文字：比默认 TextButton 更大更粗，取消/完成这类按钮不再显得小气 -->
+    <style name="Widget.CardManager.DialogAction" parent="Widget.Material3.Button.TextButton">
+        <item name="android:minHeight">44dp</item>
+        <item name="android:minWidth">56dp</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:textColor">@color/brand_deep</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:paddingStart">10dp</item>
+        <item name="android:paddingEnd">10dp</item>
+        <item name="cornerRadius">22dp</item>
+    </style>
+
+    <style name="Widget.CardManager.DialogAction.Muted">
+        <item name="android:textColor">@color/text_secondary</item>
+    </style>
+
     <!-- 卡片 -->
     <style name="Widget.CardManager.Card" parent="Widget.Material3.CardView.Outlined">
         <item name="cardCornerRadius">20dp</item>

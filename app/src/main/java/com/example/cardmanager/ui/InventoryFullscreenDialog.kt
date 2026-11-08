@@ -35,7 +35,8 @@ abstract class InventoryFullscreenDialog : DialogFragment() {
     protected open fun requestClose() { if (!busy) dismiss() }
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog =
         ComponentDialog(requireContext(), theme).apply {
-            setCanceledOnTouchOutside(false)
+            // 点卡片外的空白处关闭
+            setCanceledOnTouchOutside(true)
             onBackPressedDispatcher.addCallback(this@InventoryFullscreenDialog, object : OnBackPressedCallback(true) {
                 override fun handleOnBackPressed() = requestClose()
             })
@@ -52,8 +53,11 @@ abstract class InventoryFullscreenDialog : DialogFragment() {
 
     /** 居中卡片按内容高度重新定高（列表条数变化时调用）。 */
     protected fun resizeCard(heightPx: Int) {
-        val max = maxCardHeight()
-        dialog?.window?.setLayout(cardWidth(), heightPx.coerceIn(minCardHeight(), max))
+        val target = heightPx.coerceIn(minCardHeight(), maxCardHeight())
+        val root = view ?: return
+        val lp = cardParams(root)
+        lp.height = target
+        root.layoutParams = lp
         revealCard()
     }
 
@@ -78,34 +82,48 @@ abstract class InventoryFullscreenDialog : DialogFragment() {
         view?.animate()?.alpha(1f)?.setDuration(120)?.start()
     }
 
+    /** 卡片本身用固定宽度 + 居中；窗口保持全屏，这样点四周空白能落到弹窗上并触发关闭。 */
+    private fun cardParams(root: View): android.widget.FrameLayout.LayoutParams =
+        (root.layoutParams as? android.widget.FrameLayout.LayoutParams)
+            ?: android.widget.FrameLayout.LayoutParams(
+                cardWidth(), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER)
+
     override fun onStart() {
         super.onStart()
         dialog?.window?.let { window ->
             WindowCompat.setDecorFitsSystemWindows(window, false)
             window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-            val width = cardWidth()
-            val maxHeight = maxCardHeight()
             window.setGravity(Gravity.CENTER)
             window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
             window.setDimAmount(0.45f)
-            view?.let {
-                it.setBackgroundResource(R.drawable.bg_dialog_card)
-                it.clipToOutline = true
-                it.alpha = 0f
-            }
-            if (cardFillHeight) {
-                // 列表类：先按最小高度起，数据到了 resizeCard 一次到位，再淡入
-                window.setLayout(width, minCardHeight())
-                val content = view
-                content?.postDelayed({ revealCard() }, 600)
-            } else {
-                window.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT)
-                val content = view
-                content?.post {
-                    val measured = content.height
-                    if (measured > 0) window.setLayout(width, measured.coerceIn(minCardHeight(), maxHeight))
-                    revealCard()
+            window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            val root = view
+            if (root != null) {
+                root.setBackgroundResource(R.drawable.bg_dialog_card)
+                root.clipToOutline = true
+                root.alpha = 0f
+                val lp = cardParams(root)
+                lp.width = cardWidth()
+                lp.gravity = Gravity.CENTER
+                lp.height = if (cardFillHeight) minCardHeight() else ViewGroup.LayoutParams.WRAP_CONTENT
+                root.layoutParams = lp
+                if (cardFillHeight) {
+                    root.postDelayed({ revealCard() }, 600)
+                } else {
+                    root.post {
+                        val measured = root.height
+                        if (measured > 0) {
+                            lp.height = measured.coerceIn(minCardHeight(), maxCardHeight())
+                            root.layoutParams = lp
+                        }
+                        revealCard()
+                    }
+                }
+                // 窗口是整屏的，点卡片外的容器区域即关闭（系统 canceledOnTouchOutside 在全屏窗口下不生效）
+                (root.parent as? View)?.let { container ->
+                    container.isClickable = true
+                    container.setOnClickListener { requestClose() }
                 }
             }
         }
