@@ -33,6 +33,7 @@ import com.example.cardmanager.util.Formatters
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -377,11 +378,6 @@ class MainActivity : AppCompatActivity() {
     /** 类型管理：新增 / 改名 / 删除。 */
     fun showTypeManagerDialog() {
         val dialogBinding = DialogTypeManagerBinding.inflate(layoutInflater)
-        val dialog = MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.type_names)
-            .setView(dialogBinding.root, 0, 0, 0, 0)
-            .setPositiveButton(R.string.confirm, null)
-            .show()
 
         val adapter = TypeManagerAdapter(
             onRename = { entity -> showRenameTypeDialog(entity) },
@@ -389,11 +385,6 @@ class MainActivity : AppCompatActivity() {
         )
         dialogBinding.typeList.layoutManager = androidx.recyclerview.widget.LinearLayoutManager(this)
         dialogBinding.typeList.adapter = adapter
-
-        val collectJob = lifecycleScope.launch {
-            repository.observeAllTypes().collect { adapter.submitList(it) }
-        }
-        dialog.setOnDismissListener { collectJob.cancel() }
 
         dialogBinding.btnAddType.setOnClickListener {
             val name = dialogBinding.inputNewType.text.toString().trim()
@@ -406,6 +397,28 @@ class MainActivity : AppCompatActivity() {
                 prefs.notifyTypesChanged()
                 dialogBinding.inputNewType.text?.clear()
                 showMessage(getString(R.string.type_manager_added))
+            }
+        }
+
+        // 先取到首屏数据再 show()：窗口创建时内容就是齐的，
+        // 不会出现"空壳先弹出、再被数据撑大"的先小后大，也不用灰屏等待
+        lifecycleScope.launch {
+            val initial = repository.observeAllTypes().first()
+            if (isDestroyed || isFinishing) return@launch
+            val dialog = MaterialAlertDialogBuilder(this@MainActivity)
+                .setTitle(R.string.type_names)
+                .setView(dialogBinding.root, 0, 0, 0, 0)
+                .setPositiveButton(R.string.confirm, null)
+                .show()
+            val decor = dialog.window?.decorView
+            decor?.alpha = 0f
+            val collectJob = launch {
+                repository.observeAllTypes().collect { adapter.submitList(it) }
+            }
+            dialog.setOnDismissListener { collectJob.cancel() }
+            // 数据已在适配器里，等一帧布局完成即可淡入
+            dialogBinding.typeList.post {
+                decor?.animate()?.alpha(1f)?.setDuration(120)?.start()
             }
         }
     }

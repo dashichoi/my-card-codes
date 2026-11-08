@@ -65,7 +65,7 @@ class CurrentTypeView @JvmOverloads constructor(context:Context,attrs:AttributeS
                     imageTintList=android.content.res.ColorStateList.valueOf(ContextCompat.getColor(context,R.color.brand_deep))
                     contentDescription=null
                     scaleType=android.widget.ImageView.ScaleType.FIT_XY
-                    translationY=-0.5f*d
+                    translationY=1f*d
                 },LinearLayout.LayoutParams((11*d).toInt(),(11*d).toInt()).apply {
                     marginStart=(2*d).toInt();gravity=Gravity.CENTER_VERTICAL
                 })
