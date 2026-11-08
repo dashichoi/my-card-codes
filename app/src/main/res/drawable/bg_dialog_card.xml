@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 居中卡片弹窗底：四角 24dp 圆角，用 surface_card 让卡片在深浅两种模式下都能浮起来 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/surface_card" />
+    <corners android:radius="24dp" />
+</shape>

@@ -22,9 +22,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 class InventoryBulkDialog : InventoryFullscreenDialog() {
-    /** 底部半屏列表弹层，与导入卡密 / 选择类型一致。 */
-    override val halfSheetRatio: Float = 0.72f
-    override val halfSheetFillHeight: Boolean = true
+    /** 居中卡片：列表 + 底部操作行。 */
+    override val cardMaxHeightRatio: Float = 0.72f
+    override val cardFillHeight: Boolean = true
     private var _binding: DialogInventoryBulkBinding? = null
     private val ui get() = _binding!!
     private var cards = emptyList<CardCode>()
@@ -36,7 +36,6 @@ class InventoryBulkDialog : InventoryFullscreenDialog() {
         DialogInventoryBulkBinding.inflate(inflater, container, false).also { _binding = it }.root
 
     override fun onViewCreated(view: View, state: Bundle?) {
-        applyBottomInsets(view)
         selected.addAll(state?.getLongArray("selection")?.toList().orEmpty())
         ui.bulkTitle.text = "批量管理 · $typeName"
         ui.bulkClose.setOnClickListener { requestClose() }
@@ -109,9 +108,9 @@ class InventoryBulkDialog : InventoryFullscreenDialog() {
         val density = resources.displayMetrics.density
         val chrome = (226 * density).toInt()
         val row = (80 * density).toInt()
-        val max = (resources.displayMetrics.heightPixels * halfSheetRatio).toInt()
+        val max = (resources.displayMetrics.heightPixels * cardMaxHeightRatio).toInt()
         val min = (340 * density).toInt()
-        resizeHalfSheet((chrome + row * cards.size).coerceIn(min, max))
+        resizeCard((chrome + row * cards.size).coerceIn(min, max))
     }
     private fun confirmOperation(ids: List<Long>, timestamp: Long?, delete: Boolean) {
         if (!isAdded || busy) return

@@ -23,13 +23,12 @@ class TypePickerDialog:InventoryFullscreenDialog() {
     private var binding:DialogTypePickerBinding?=null
     private var choices=emptyList<Choice>()
     private var shown=emptyList<Choice>()
-    /** 底部半屏列表弹层，和导入卡密的弹层风格保持一致。 */
-    override val halfSheetRatio: Float = 0.66f
-    override val halfSheetFillHeight: Boolean = true
+    /** 居中卡片：列表类，高度随类型条数变化。 */
+    override val cardMaxHeightRatio: Float = 0.66f
+    override val cardFillHeight: Boolean = true
     override fun onCreateView(inflater:LayoutInflater,container:ViewGroup?,state:Bundle?):View =
         DialogTypePickerBinding.inflate(inflater,container,false).also { binding=it }.root
     override fun onViewCreated(view:View,state:Bundle?) {
-        applyBottomInsets(view)
         val b=binding!!
         b.typePickerClose.setOnClickListener { requestClose() }
         b.typeSearchInput.setText(state?.getString("query").orEmpty())
@@ -77,9 +76,9 @@ class TypePickerDialog:InventoryFullscreenDialog() {
         val density = resources.displayMetrics.density
         val header = (150 * density).toInt()
         val row = (76 * density).toInt()
-        val max = (resources.displayMetrics.heightPixels * halfSheetRatio).toInt()
+        val max = (resources.displayMetrics.heightPixels * cardMaxHeightRatio).toInt()
         val min = (300 * density).toInt()
-        resizeHalfSheet((header + row * shown.size).coerceIn(min, max))
+        resizeCard((header + row * shown.size).coerceIn(min, max))
     }
     private fun choose(choice:Choice) {
         if(busy)return

@@ -24,13 +24,12 @@ class CardImportDialog : InventoryFullscreenDialog() {
     private var existing: Set<String>? = null
     private var edited = false
     private val repository get() = (requireActivity().application as CardManagerApp).repository
-    /** 半屏弹层：输入框贴在手边，不再顶在状态栏下面。 */
-    override val halfSheetRatio: Float = 0.62f
+    /** 居中卡片，高度随内容自适应。 */
+    override val cardMaxHeightRatio: Float = 0.72f
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, state: Bundle?): View =
         DialogImportBinding.inflate(inflater, container, false).also { _binding = it }.root
 
     override fun onViewCreated(view: View, state: Bundle?) {
-        applyBottomInsets(view)
         expiresAt = state?.getLong("expiry")?.takeIf { state.containsKey("expiry") }
         edited = state?.getBoolean("edited") ?: false
         ui.title.text = "导入 · ${requireArguments().getString("name")}"
