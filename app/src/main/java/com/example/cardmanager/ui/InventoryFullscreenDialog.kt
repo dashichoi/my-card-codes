@@ -54,6 +54,7 @@ abstract class InventoryFullscreenDialog : DialogFragment() {
     protected fun resizeCard(heightPx: Int) {
         val max = maxCardHeight()
         dialog?.window?.setLayout(cardWidth(), heightPx.coerceIn(minCardHeight(), max))
+        revealCard()
     }
 
     private fun cardWidth(): Int {
@@ -67,6 +68,15 @@ abstract class InventoryFullscreenDialog : DialogFragment() {
     }
 
     private fun minCardHeight(): Int = (200 * resources.displayMetrics.density).toInt()
+
+    /** 高度确定之前先隐藏，避免「先撑到最大再缩回内容高度」的跳动。 */
+    private var revealDone = false
+
+    private fun revealCard() {
+        if (revealDone) return
+        revealDone = true
+        view?.animate()?.alpha(1f)?.setDuration(120)?.start()
+    }
 
     override fun onStart() {
         super.onStart()
@@ -82,16 +92,20 @@ abstract class InventoryFullscreenDialog : DialogFragment() {
             view?.let {
                 it.setBackgroundResource(R.drawable.bg_dialog_card)
                 it.clipToOutline = true
+                it.alpha = 0f
             }
             if (cardFillHeight) {
-                // 列表类：先按最大高度占位，数据到了再用 resizeCard 精确调整
-                window.setLayout(width, maxHeight)
+                // 列表类：先按最小高度起，数据到了 resizeCard 一次到位，再淡入
+                window.setLayout(width, minCardHeight())
+                val content = view
+                content?.postDelayed({ revealCard() }, 600)
             } else {
                 window.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT)
                 val content = view
                 content?.post {
                     val measured = content.height
                     if (measured > 0) window.setLayout(width, measured.coerceIn(minCardHeight(), maxHeight))
+                    revealCard()
                 }
             }
         }
