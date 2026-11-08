@@ -24,10 +24,13 @@ class CardChoiceDialog : InventoryFullscreenDialog() {
     private val ui get() = _binding!!
     private var all = emptyList<CardCode>()
     private var shown = emptyList<CardCode>()
+    /** 底部半屏列表弹层，与导入卡密 / 选择类型一致。 */
+    override val halfSheetRatio: Float = 0.66f
+    override val halfSheetFillHeight: Boolean = true
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, state: Bundle?): View =
         DialogCardChoiceBinding.inflate(inflater, container, false).also { _binding = it }.root
     override fun onViewCreated(view: View, state: Bundle?) {
-        applyInsets(view)
+        applyBottomInsets(view)
         ui.choiceTitle.text = "选择卡密 · ${requireArguments().getString("name")}"
         ui.choiceClose.setOnClickListener { dismiss() }
         ui.choiceAutomatic.setOnClickListener { choose(null) }
@@ -61,6 +64,16 @@ class CardChoiceDialog : InventoryFullscreenDialog() {
         val chosen = requireArguments().getLong("selected", -1)
         val selectedIndex = shown.indexOfFirst { it.id == chosen }
         if (selectedIndex >= 0) b.choiceList.setItemChecked(selectedIndex, true)
+        syncSheetHeight()
+    }
+    /** 弹层高度跟着卡密条数走：少时紧凑，多时最高占屏 66%。 */
+    private fun syncSheetHeight() {
+        val density = resources.displayMetrics.density
+        val header = (220 * density).toInt()
+        val row = (86 * density).toInt()
+        val max = (resources.displayMetrics.heightPixels * halfSheetRatio).toInt()
+        val min = (320 * density).toInt()
+        resizeHalfSheet((header + row * shown.size).coerceIn(min, max))
     }
     private fun choose(id: Long?) {
         parentFragmentManager.setFragmentResult(RESULT, Bundle().apply {
