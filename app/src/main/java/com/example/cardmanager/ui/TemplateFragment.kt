@@ -195,17 +195,22 @@ class TemplateFragment : Fragment(R.layout.fragment_template) {
             addView(LinearLayout(requireContext()).apply {
                 gravity = android.view.Gravity.CENTER_VERTICAL
                 addView(TextView(requireContext()).apply {
-                    text = "使用中"; textSize = 12f; typeface = Typeface.DEFAULT_BOLD
+                    text = "使用中"; textSize = 11.5f; typeface = Typeface.DEFAULT_BOLD
                     setTextColor(color(R.color.hero_on))
+                    includeFontPadding = false
+                    gravity = android.view.Gravity.CENTER
                     setBackgroundResource(R.drawable.bg_pill)
                     backgroundTintList = android.content.res.ColorStateList.valueOf(color(R.color.hero_tag_bg))
                     setPadding(dp(10), dp(4), dp(10), dp(4))
                 })
+                // 弹性占位，把跟随数推到右侧，两行都按居中竖直对齐
+                addView(View(requireContext()), LinearLayout.LayoutParams(0, 1, 1f))
                 addView(TextView(requireContext()).apply {
                     text = "$followerCount 个类型跟随"; textSize = 12f
                     setTextColor(color(R.color.hero_on_dim))
-                    layoutParams = LinearLayout.LayoutParams(-2, -2).apply { gravity = android.view.Gravity.CENTER_VERTICAL }
-                }, LinearLayout.LayoutParams(-2, -2).apply { gravity = android.view.Gravity.END; weight = 1f })
+                    includeFontPadding = false
+                    gravity = android.view.Gravity.CENTER_VERTICAL
+                }, LinearLayout.LayoutParams(-2, -2))
             })
             addView(heroLabel("通用发货模板", 22f, true), LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(12) })
             addView(heroLabel("统一维护，多种类型共用一份发货文案", 13f, dim = true))
