@@ -143,7 +143,7 @@ app/src/main/java/com/example/cardmanager/
 │   └── view/                   类型卡、胶囊高亮 Span
 └── util/                       模板渲染、导入解析、时间格式、偏好
 docs/                          设计规范、设计稿、验收记录
-keystore/                      共用正式签名包（shared/ 随私有仓库同步）
+keystore/                      证书指纹（私钥与密码本机保存，不入库）
 ```
 
 ## 构建
@@ -167,19 +167,19 @@ sdk.dir=/path/to/Android/sdk
 
 调试构建用 `./gradlew :app:assembleDebug`；如果本机无法写 `~/.android`，项目会优先使用 `keystore/debug.keystore`（可选，不影响正式包）。
 
-## 签名：所有电脑共用仓库内签名包
+## 签名：私钥仅本机，不入库
 
-正式构建固定读取 `keystore/shared/keystore.properties` 与 `keystore/shared/cardmanager-release.jks`。这套签名与本项目发布的 1.3.3 安装包一致，已按用户要求纳入私有仓库同步。
+正式私钥与密码配置只保存在本机的 `keystore/shared/`，**不在本仓库中**（`.gitignore` 已忽略）。仓库里只有证书指纹 `keystore/release-cert.sha256`，可用于核验某个 APK 是不是这套签名签出的。
 
-新电脑拉取最新代码、配置 Android SDK 和 JDK 17 后，直接构建：
+自己构建时，把 `keystore/shared/keystore.properties` 与 `keystore/shared/cardmanager-release.jks` 放到对应目录后执行：
 
 ```powershell
 ./gradlew.bat :app:assembleRelease
 ```
 
-macOS/Linux 使用 `./gradlew :app:assembleRelease`。无需设置签名环境变量或手动复制密钥；旧的 `CARD_MANAGER_SIGNING_DIR` 及用户目录签名不会参与构建。
+macOS/Linux 使用 `./gradlew :app:assembleRelease`。缺少签名文件时构建会直接失败，不会生成签名不同的包。
 
-输出：`app/build/outputs/apk/release/app-release.apk`。发布版本以本页顶部和 app/build.gradle.kts 为准。发布前会核验证书是否匹配 `keystore/release-cert.sha256`，缺少签名包或指纹不一致会阻止构建。
+输出：`app/build/outputs/apk/release/app-release.apk`。构建前会核验证书是否匹配 `keystore/release-cert.sha256`，指纹不一致会阻止构建。
 
 证书 SHA-256：
 
