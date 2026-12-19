@@ -157,11 +157,21 @@ class MainActivity : AppCompatActivity() {
         fragments.forEach { (fragmentId, fragment) ->
             if (fragmentId != id && fragment.isAdded && !fragment.isHidden) {
                 transaction.hide(fragment)
+                transaction.setMaxLifecycle(fragment, androidx.lifecycle.Lifecycle.State.CREATED)
             }
         }
         when {
-            !target.isAdded -> transaction.add(R.id.container, target, tagFor(id))
-            target.isHidden -> transaction.show(target)
+            !target.isAdded -> {
+                transaction.add(R.id.container, target, tagFor(id))
+                transaction.setMaxLifecycle(target, androidx.lifecycle.Lifecycle.State.RESUMED)
+            }
+            target.isHidden -> {
+                transaction.show(target)
+                transaction.setMaxLifecycle(target, androidx.lifecycle.Lifecycle.State.RESUMED)
+            }
+            else -> {
+                transaction.setMaxLifecycle(target, androidx.lifecycle.Lifecycle.State.RESUMED)
+            }
         }
         transaction.commit()
     }
@@ -241,14 +251,19 @@ class MainActivity : AppCompatActivity() {
 
     // ---------- 发货记录（二级页） ----------
 
-    fun showHistory() {
-        if (supportFragmentManager.findFragmentByTag(TAG_HISTORY_PAGE) != null) return
+    fun showHistory(initialDate: com.example.cardmanager.ui.HistoryDateFilter? = null) {
+        val existing = supportFragmentManager.findFragmentByTag(TAG_HISTORY_PAGE) as? HistoryFragment
+        if (existing != null) {
+            if (initialDate != null) existing.applyInitialDateFilter(initialDate)
+            return
+        }
+        val fragment = HistoryFragment.newInstance(initialDate)
         supportFragmentManager.beginTransaction()
             .setCustomAnimations(
                 android.R.anim.fade_in, android.R.anim.fade_out,
                 android.R.anim.fade_in, android.R.anim.fade_out
             )
-            .add(R.id.container, HistoryFragment(), TAG_HISTORY_PAGE)
+            .add(R.id.container, fragment, TAG_HISTORY_PAGE)
             .addToBackStack(TAG_HISTORY_PAGE)
             .commit()
     }

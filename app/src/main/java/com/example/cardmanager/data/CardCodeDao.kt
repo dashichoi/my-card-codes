@@ -60,6 +60,12 @@ interface CardCodeDao {
     @Query("SELECT COUNT(*) FROM card_codes WHERE type = :type")
     fun observeTotal(type: String): Flow<Int>
 
+    @Query("SELECT COUNT(*) FROM card_codes WHERE type = :type")
+    suspend fun countByType(type: String): Int
+
+    @Query("SELECT DISTINCT type FROM card_codes")
+    suspend fun distinctTypes(): List<String>
+
     @Query("SELECT type, status, COUNT(*) AS count, CASE WHEN status = 'UNUSED' THEN expiresAt ELSE NULL END AS expiresAt FROM card_codes GROUP BY type, status, CASE WHEN status = 'UNUSED' THEN expiresAt ELSE NULL END")
     fun observeCounts(): Flow<List<TypeStatusCount>>
 

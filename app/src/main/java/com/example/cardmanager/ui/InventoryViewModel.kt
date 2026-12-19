@@ -196,7 +196,8 @@ class InventoryViewModel(app: Application, private val saved: SavedStateHandle) 
 
     fun clearUnused() {
         viewModelScope.launch {
-            val type = activeType.stateIn(viewModelScope).value
+            val type = uiState.value.type
+            if (type.isBlank()) return@launch
             val removed = repository.deleteUnused(type)
             _events.emit(
                 InventoryEvent.Message(

@@ -104,7 +104,9 @@ class BackupJsonTest {
             cardCodes = listOf(CardCode(code = "batch", type = "Z", importBatchId = "stable-batch", importedAt = 123)),
             types = listOf(com.example.cardmanager.data.CardTypeEntity("Z", "Archived name", 1, 123, true))
         )
+        assertEquals(BackupJson.VERSION, source.version)
         val restored = BackupJson.decode(BackupJson.encode(source))
+        assertEquals(BackupJson.VERSION, restored.version)
         assertEquals("stable-batch", restored.cardCodes.single().importBatchId)
         assertEquals(123L, restored.cardCodes.single().importedAt)
         assertEquals("Archived name", restored.types.single().name)

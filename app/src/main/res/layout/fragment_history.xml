@@ -17,6 +17,18 @@
         android:paddingEnd="20dp"
         android:paddingBottom="12dp">
 
+        <ImageButton
+            android:id="@+id/btnBack"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginStart="-8dp"
+            android:layout_marginEnd="4dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/back"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_arrow_back"
+            app:tint="@color/text_primary" />
+
         <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical">
         <TextView
             android:id="@+id/historyTitle"
@@ -107,6 +119,18 @@
                 android:textColorHint="@color/text_secondary"
                 android:textSize="15sp"
                 android:textCursorDrawable="@null" />
+
+            <ImageButton
+                android:id="@+id/btnClearSearch"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:layout_marginEnd="-6dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="清空搜索"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_close"
+                android:visibility="gone"
+                app:tint="@color/text_secondary" />
         </LinearLayout>
 
         <com.google.android.material.tabs.TabLayout
@@ -116,10 +140,6 @@
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnDateFilter" style="@style/Widget.Material3.Button.TextButton"
             android:layout_width="wrap_content" android:layout_height="48dp" android:text="全部日期 ▾" />
-        <com.google.android.material.tabs.TabLayout
-            android:id="@+id/typeTabs" android:layout_width="match_parent" android:layout_height="64dp"
-            android:background="@color/surface" app:tabMode="scrollable"
-            app:tabSelectedTextColor="@color/brand" app:tabIndicatorColor="@color/brand" />
 
         <FrameLayout
             android:layout_width="match_parent"

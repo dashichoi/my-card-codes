@@ -43,8 +43,18 @@ interface DeliveryRecordDao {
     @Query("SELECT COUNT(*) FROM delivery_records WHERE status = 'SHIPPED'")
     fun observeShippedCount(): Flow<Int>
 
+    /** 今日发货数（按 createdAt/shippedAt 统计今日已发货记录）。 */
+    @Query("SELECT COUNT(*) FROM delivery_records WHERE status = 'SHIPPED' AND COALESCE(shippedAt, createdAt) >= :sinceMillis")
+    fun observeShippedCountSince(sinceMillis: Long): Flow<Int>
+
     @Query("SELECT COUNT(*) FROM delivery_records WHERE type = :type")
     suspend fun countByType(type: String): Int
+
+    @Query("SELECT DISTINCT type FROM delivery_records")
+    suspend fun distinctTypes(): List<String>
+
+    @Query("SELECT MIN(cardCodeId) FROM delivery_records")
+    suspend fun minCardCodeId(): Long?
 
     @Query(
         """

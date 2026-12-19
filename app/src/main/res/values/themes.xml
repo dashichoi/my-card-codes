@@ -27,6 +27,9 @@
         <item name="colorOutline">@color/outline</item>
         <item name="colorSurfaceContainerHigh">@color/surface_card</item>
         <item name="colorSurfaceContainerHighest">@color/surface_card</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.CardManager.AlertDialog</item>
+        <item name="popupMenuStyle">@style/Widget.CardManager.PopupMenu</item>
+        <item name="android:popupMenuStyle">@style/Widget.CardManager.PopupMenu</item>
         <item name="android:colorBackground">@color/surface</item>
         <item name="android:windowBackground">@color/surface</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
@@ -217,6 +220,31 @@
         <item name="android:layout_height">1dp</item>
         <item name="android:layout_marginStart">14dp</item>
         <item name="android:background">@color/outline</item>
+    </style>
+
+    <style name="ThemeOverlay.CardManager.AlertDialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="colorSurface">@color/surface_card</item>
+        <item name="colorSurfaceContainerHigh">@color/surface_card</item>
+        <item name="alertDialogStyle">@style/Widget.CardManager.AlertDialog</item>
+        <item name="buttonBarPositiveButtonStyle">@style/Widget.CardManager.DialogAction</item>
+        <item name="buttonBarNegativeButtonStyle">@style/Widget.CardManager.DialogAction.Muted</item>
+        <item name="buttonBarNeutralButtonStyle">@style/Widget.CardManager.DialogAction.Muted</item>
+    </style>
+
+    <style name="Widget.CardManager.AlertDialog" parent="MaterialAlertDialog.Material3">
+        <item name="shapeAppearance">@style/ShapeAppearance.CardManager.Dialog</item>
+        <item name="backgroundInsetStart">24dp</item>
+        <item name="backgroundInsetEnd">24dp</item>
+    </style>
+
+    <style name="ShapeAppearance.CardManager.Dialog" parent="ShapeAppearance.Material3.Corner.ExtraLarge">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">24dp</item>
+    </style>
+
+    <style name="Widget.CardManager.PopupMenu" parent="Widget.Material3.PopupMenu">
+        <item name="android:popupBackground">@drawable/bg_popup_menu</item>
+        <item name="android:popupElevation">6dp</item>
     </style>
 
     <style name="Widget.CardManager.StatCell" parent="">

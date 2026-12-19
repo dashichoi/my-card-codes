@@ -26,10 +26,37 @@ object CardExpiry {
         return if (isSoon(expiresAt, now)) "即将到期 · $duration" else duration
     }
 
-    fun clock() = flow {
+    fun clock(intervalMs: Long = 15_000L) = flow {
         while (true) {
             emit(System.currentTimeMillis())
-            delay(1_000)
+            delay(intervalMs)
+        }
+    }
+
+    /**
+     * 按当前数据里最近的有效期/24小时临期切换点智能休眠，避免无临期卡密时每秒空转。
+     * 同时也保证存在即将在几秒内过期的卡密时能在精确边界触发刷新。
+     */
+    fun nextTickDelayMs(deadlines: Iterable<Long?>, now: Long = System.currentTimeMillis()): Long? {
+        var nextBoundary = Long.MAX_VALUE
+        for (expiresAt in deadlines) {
+            if (expiresAt == null || expiresAt <= now) continue
+            if (expiresAt < nextBoundary) nextBoundary = expiresAt
+            val soonThreshold = expiresAt - DAY
+            if (soonThreshold > now && soonThreshold < nextBoundary) {
+                nextBoundary = soonThreshold
+            }
+        }
+        if (nextBoundary == Long.MAX_VALUE) return null
+        return (nextBoundary - now).coerceAtLeast(200L).coerceAtMost(60_000L)
+    }
+
+    fun watchDeadlines(deadlines: Iterable<Long?>) = flow {
+        while (true) {
+            val now = System.currentTimeMillis()
+            emit(now)
+            val waitMs = nextTickDelayMs(deadlines, now) ?: break
+            delay(waitMs)
         }
     }
 }

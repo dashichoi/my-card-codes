@@ -1,6 +1,5 @@
 package com.example.cardmanager.ui
 
-import android.graphics.Color
 import android.os.Bundle
 import android.view.View
 import android.view.inputmethod.InputMethodManager
@@ -22,7 +21,6 @@ import com.example.cardmanager.databinding.FragmentHistoryBinding
 import com.example.cardmanager.ui.adapter.HistoryAdapter
 import com.example.cardmanager.ui.adapter.HistoryRow
 import com.example.cardmanager.util.Formatters
-import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.tabs.TabLayout
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.launch
@@ -37,11 +35,9 @@ class HistoryFragment : Fragment(R.layout.fragment_history) {
     }
     private lateinit var adapter: HistoryAdapter
 
-    /** chip id → 类型 key，id 动态生成，"全部" 用 View.NO_ID 代替 null。 */
     private val compactLayout get() = resources.configuration.screenHeightDp < 650 ||
         (resources.configuration.screenWidthDp < 360 && resources.configuration.fontScale > 1.15f)
     private var syncingFilters = false
-    private var renderedTypes = emptyList<TypeFilterChip>()
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         _binding = FragmentHistoryBinding.bind(view)
@@ -52,9 +48,25 @@ class HistoryFragment : Fragment(R.layout.fragment_history) {
         configureCompactLayout()
         binding.compactFilters.setOnClickListener { showCompactFilters() }
 
+        binding.btnBack.setOnClickListener {
+            parentFragmentManager.popBackStack()
+        }
+        arguments?.getString(ARG_INITIAL_DATE)?.let { name ->
+            runCatching { HistoryDateFilter.valueOf(name) }.getOrNull()?.let {
+                viewModel.setDateFilter(it)
+            }
+            arguments?.remove(ARG_INITIAL_DATE)
+        }
+
         binding.searchInput.setText(viewModel.uiState.value.query)
+        binding.btnClearSearch.isVisible = viewModel.uiState.value.query.isNotEmpty()
+        binding.btnClearSearch.setOnClickListener {
+            binding.searchInput.text?.clear()
+        }
         binding.searchInput.doOnTextChanged { text, _, _, _ ->
-            viewModel.setQuery(text?.toString().orEmpty())
+            val value = text?.toString().orEmpty()
+            binding.btnClearSearch.isVisible = value.isNotEmpty()
+            viewModel.setQuery(value)
         }
 
         binding.btnContinuePending.setOnClickListener {
@@ -86,13 +98,6 @@ class HistoryFragment : Fragment(R.layout.fragment_history) {
             override fun onTabUnselected(tab: TabLayout.Tab) {}
             override fun onTabReselected(tab: TabLayout.Tab) {}
         })
-        binding.typeTabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
-            override fun onTabSelected(tab: TabLayout.Tab) {
-                if (!syncingFilters) viewModel.setTypeFilter(tab.tag as? String)
-            }
-            override fun onTabUnselected(tab: TabLayout.Tab) {}
-            override fun onTabReselected(tab: TabLayout.Tab) {}
-        })
         binding.btnDateFilter.setOnClickListener { showCompactFilters() }
 
 
@@ -116,7 +121,6 @@ class HistoryFragment : Fragment(R.layout.fragment_history) {
         binding.searchContainer.isVisible = !compact
         binding.statusTabs.isVisible = !compact
         binding.btnDateFilter.isVisible = !compact
-        binding.typeTabs.isVisible = false
         if (compact) {
             binding.historyTitle.textSize = 20f
             binding.historyHeader.setPadding(binding.historyHeader.paddingLeft, 0, binding.historyHeader.paddingRight, 0)
@@ -228,29 +232,6 @@ class HistoryFragment : Fragment(R.layout.fragment_history) {
                 setColor(resources.getColor(if (selected) R.color.brand_container else R.color.surface_card, null))
             }
         }
-        if (renderedTypes.map { it.key } != state.chips.map { it.key } || binding.typeTabs.tabCount != state.chips.size) {
-            binding.typeTabs.removeAllTabs()
-            state.chips.forEach { item ->
-                val label = android.widget.LinearLayout(requireContext()).apply {
-                    orientation = android.widget.LinearLayout.VERTICAL
-                    gravity = android.view.Gravity.CENTER
-                    setPadding(16, 0, 16, 0)
-                    addView(android.widget.TextView(context).apply { text = item.name.ifEmpty { "全部类型" }; textSize = 20f; setTypeface(typeface, android.graphics.Typeface.BOLD); setTextColor(resources.getColor(R.color.text_primary, null)) })
-                    addView(android.widget.TextView(context).apply { text = "${item.count} 条记录"; textSize = 12f; setTextColor(resources.getColor(R.color.text_secondary, null)) })
-                }
-                binding.typeTabs.addTab(binding.typeTabs.newTab().setCustomView(label).setTag(item.key.ifEmpty { null }))
-            }
-        }
-        if (renderedTypes != state.chips) {
-            state.chips.forEachIndexed { index, item ->
-                val label = binding.typeTabs.getTabAt(index)?.customView as? android.widget.LinearLayout
-                (label?.getChildAt(0) as? android.widget.TextView)?.text = item.name.ifEmpty { "全部类型" }
-                (label?.getChildAt(1) as? android.widget.TextView)?.text = "${item.count} 条记录"
-            }
-            renderedTypes = state.chips
-        }
-        val selected = state.chips.indexOfFirst { it.key.ifEmpty { null } == state.typeFilter }
-        if (selected >= 0 && binding.typeTabs.selectedTabPosition != selected) binding.typeTabs.getTabAt(selected)?.select()
         syncingFilters = false
 
         val rows = buildRows(state.records, state.typeNames)
@@ -286,8 +267,9 @@ class HistoryFragment : Fragment(R.layout.fragment_history) {
 
     private fun showDetail(record: DeliveryRecord) {
         val dialogBinding = DialogRecordDetailBinding.inflate(layoutInflater)
-        val dialog = BottomSheetDialog(requireContext())
-        dialog.setContentView(dialogBinding.root)
+        val dialog = MaterialAlertDialogBuilder(requireContext())
+            .setView(dialogBinding.root)
+            .create()
 
         dialogBinding.title.text = viewModel.uiState.value.typeNames[record.type] ?: "发货记录"
         dialogBinding.code.text = record.code
@@ -333,14 +315,23 @@ class HistoryFragment : Fragment(R.layout.fragment_history) {
             dialog.dismiss()
         }
 
-        dialog.setOnShowListener {
-            val sheet = dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
-            sheet?.setBackgroundColor(Color.TRANSPARENT)
-        }
         dialog.show()
     }
 
     private fun showMessage(message: String) {
         (activity as? MainActivity)?.showMessage(message)
+    }
+
+    fun applyInitialDateFilter(date: HistoryDateFilter) {
+        viewModel.setDateFilter(date)
+    }
+
+    companion object {
+        private const val ARG_INITIAL_DATE = "initial_date"
+        fun newInstance(initialDate: HistoryDateFilter? = null) = HistoryFragment().apply {
+            if (initialDate != null) {
+                arguments = Bundle().apply { putString(ARG_INITIAL_DATE, initialDate.name) }
+            }
+        }
     }
 }

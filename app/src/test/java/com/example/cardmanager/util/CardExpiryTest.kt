@@ -22,4 +22,11 @@ class CardExpiryTest {
         val backup = BackupData(exportedAt = 1, cardCodes = cards, templates = emptyList(), deliveryRecords = emptyList())
         assertEquals(cards, BackupJson.decode(BackupJson.encode(backup)).cardCodes)
     }
+
+    @Test fun nextTickDelaySkipsIdleAndWakesAtSoonOrExpiryBoundary() {
+        assertNull(CardExpiry.nextTickDelayMs(listOf(null, 500L), now = 1000L))
+        assertEquals(1_500L, CardExpiry.nextTickDelayMs(listOf(2_500L, 10_000L), now = 1_000L))
+        // 超过 60s 时封顶在 60s
+        assertEquals(60_000L, CardExpiry.nextTickDelayMs(listOf(1_000L + 120_000L), now = 1_000L))
+    }
 }

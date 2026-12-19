@@ -129,9 +129,6 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
         binding.list.adapter = adapter
         binding.list.itemAnimator = null
 
-        binding.statGenerated.statLabel.setText(R.string.inventory_stat_generated)
-        binding.statShipped.statLabel.setText(R.string.inventory_stat_shipped)
-
         binding.fabImport.setOnClickListener { showImportDialog() }
         binding.btnEmptyPaste.setOnClickListener { showImportDialog() }
         binding.btnImportFile.setOnClickListener { pickTxtFile() }
@@ -139,9 +136,6 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
         binding.btnBulk.setOnClickListener { openBulkManager() }
         binding.searchInput.setText(viewModel.searchQuery)
         binding.searchInput.doAfterTextChanged { viewModel.filter(query = it?.toString().orEmpty()) }
-        binding.filterStatus.setOnClickListener { anchor ->
-            chooseFilter(anchor, listOf("" to "全部状态", CardStatus.UNUSED to "待取出", CardStatus.GENERATED to "待确认发货", CardStatus.SHIPPED to "已发货", CardStatus.EXPIRED to "已过期")) { viewModel.filter(status = it) }
-        }
         binding.filterExpiry.setOnClickListener { anchor ->
             chooseFilter(anchor, listOf("" to "全部有效期", "valid" to "未过期", "soon" to "24 小时内到期", "expired" to "已过期", "none" to "不设期限")) { viewModel.filter(expiry = it) }
         }
@@ -189,16 +183,6 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
         binding.btnFilters.text = if (activeFilters == 0) "搜索 / 筛选" else "筛选 ($activeFilters)"
         binding.typePicker.bind(state.typeName(state.type), state.count(state.type, CardStatus.UNUSED))
 
-        binding.statUnused.statNumber.text = state.count(state.type, CardStatus.UNUSED).toString()
-        binding.statGenerated.statNumber.text = state.count(state.type, CardStatus.GENERATED).toString()
-        binding.statShipped.statNumber.text = state.count(state.type, CardStatus.SHIPPED).toString()
-        binding.statGenerated.statNumber.setTextColor(
-            ContextCompat.getColor(requireContext(), R.color.status_generated_text)
-        )
-        binding.statShipped.statNumber.setTextColor(
-            ContextCompat.getColor(requireContext(), R.color.status_shipped_text)
-        )
-
         val totalAll = state.types.sumOf { state.total(it.key) }
         binding.subtitle.text = if (totalAll == 0) {
             getString(R.string.inventory_subtitle_empty)
@@ -208,17 +192,10 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
                 if (expired > 0) " · 本类型已过期 ${expired} 张" else ""
         }
 
-        binding.filterStatus.text = (when (state.filter.status) {
-            CardStatus.GENERATED -> "待确认发货"
-            CardStatus.EXPIRED -> "已过期"
-            "" -> "全部状态"
-            else -> CardStatus.label(state.filter.status)
-        }) + " ▾"
         binding.filterExpiry.text = (when (state.filter.expiry) {
             "valid" -> "未过期"; "soon" -> "24 小时内到期"; "expired" -> "已过期"; "none" -> "不设期限"; else -> "全部有效期"
         }) + " ▾"
         binding.filterBatch.text = when (state.filter.batch) { "" -> "按批次 ▾"; InventoryFilter.LEGACY_BATCH -> "未分批 ▾"; else -> "已选批次 ▾" }
-        binding.resultSummary.text = "当前类型 ${state.codes.size} 张 · 符合筛选 ${state.matchingCodes.size} 张"
         binding.resultSummary.text = "${state.count(state.type, CardStatus.UNUSED)} 待取出    ${state.count(state.type, CardStatus.GENERATED)} 待确认    ${state.count(state.type, CardStatus.SHIPPED)} 已发货    ${state.count(state.type, CardStatus.EXPIRED)} 过期"
         binding.statusPills.children.forEach { view ->
             val button = view as com.google.android.material.button.MaterialButton

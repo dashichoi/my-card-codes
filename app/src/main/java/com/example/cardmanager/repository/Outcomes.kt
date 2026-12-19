@@ -31,7 +31,7 @@ sealed interface UndoOutcome {
 /** 备份文件结构；字段名即 JSON 键，改动需要升 version。 */
 data class BackupData(
     val app: String = "cardmanager",
-    val version: Int = 6,
+    val version: Int = com.example.cardmanager.util.BackupJson.VERSION,
     val exportedAt: Long,
     val cardCodes: List<CardCode>,
     val templates: List<CardTemplate>,

@@ -23,12 +23,16 @@ import com.example.cardmanager.util.ImportParser
 import com.example.cardmanager.util.TemplateRenderer
 import com.example.cardmanager.util.TemplatePolicy
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import com.example.cardmanager.util.CardExpiry
 import kotlinx.coroutines.flow.map
 import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 
 /**
  * 所有写操作都收敛在这里。
@@ -58,13 +62,20 @@ class CardRepository(private val db: AppDatabase, private val imageStore: ImageS
 
     suspend fun allTypes(): List<CardTypeEntity> = typeDao.getAll()
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     fun observeCounts(): Flow<List<TypeStatusCount>> =
-        combine(codeDao.observeCounts(), CardExpiry.clock()) { buckets, now ->
-            buckets.groupBy { bucket ->
-                val status = if (bucket.status == CardStatus.UNUSED && CardExpiry.isExpired(bucket.expiresAt, now))
-                    CardStatus.EXPIRED else bucket.status
-                bucket.type to status
-            }.map { (key, group) -> TypeStatusCount(key.first, key.second, group.sumOf { it.count }) }
+        codeDao.observeCounts().flatMapLatest { buckets ->
+            val deadlines = buckets.asSequence()
+                .filter { it.status == CardStatus.UNUSED && it.expiresAt != null }
+                .map { it.expiresAt }
+                .toList()
+            CardExpiry.watchDeadlines(deadlines).map { now ->
+                buckets.groupBy { bucket ->
+                    val status = if (bucket.status == CardStatus.UNUSED && CardExpiry.isExpired(bucket.expiresAt, now))
+                        CardStatus.EXPIRED else bucket.status
+                    bucket.type to status
+                }.map { (key, group) -> TypeStatusCount(key.first, key.second, group.sumOf { it.count }) }
+            }
         }.distinctUntilChanged()
 
     fun observeCodes(type: String): Flow<List<CardCode>> = codeDao.observeByType(type)
@@ -73,9 +84,13 @@ class CardRepository(private val db: AppDatabase, private val imageStore: ImageS
         counts.firstOrNull { it.type == type && it.status == CardStatus.UNUSED }?.count ?: 0
     }.distinctUntilChanged()
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     fun observeAvailableCodes(type: String): Flow<List<CardCode>> =
-        combine(codeDao.observeUnusedCandidates(type), CardExpiry.clock()) { cards, now ->
-            cards.filter { !CardExpiry.isExpired(it.expiresAt, now) }
+        codeDao.observeUnusedCandidates(type).flatMapLatest { cards ->
+            val deadlines = cards.mapNotNull { it.expiresAt }
+            CardExpiry.watchDeadlines(deadlines).map { now ->
+                cards.filter { !CardExpiry.isExpired(it.expiresAt, now) }
+            }
         }.distinctUntilChanged()
 
     fun observeFirstUnused(type: String): Flow<CardCode?> =
@@ -93,6 +108,10 @@ class CardRepository(private val db: AppDatabase, private val imageStore: ImageS
 
     fun observeRecordCount(): Flow<Int> = recordDao.observeCount()
     fun observeShippedCount(): Flow<Int> = recordDao.observeShippedCount()
+    fun observeTodayShippedCount(zone: ZoneId = ZoneId.systemDefault()): Flow<Int> {
+        val startOfToday = LocalDate.now(zone).atStartOfDay(zone).toInstant().toEpochMilli()
+        return recordDao.observeShippedCountSince(startOfToday)
+    }
 
     fun observePendingRecord(type: String): Flow<DeliveryRecord?> = recordDao.observePending(type)
 
@@ -207,15 +226,15 @@ class CardRepository(private val db: AppDatabase, private val imageStore: ImageS
     suspend fun deleteType(key: String): Boolean = db.withTransaction {
         val type = typeDao.get(key) ?: return@withTransaction false
         if (!type.isArchived && typeDao.getAll().count { !it.isArchived } <= 1) return@withTransaction false
-        if (codeDao.getAll().any { it.type == key } || recordDao.countByType(key) > 0) return@withTransaction false
+        if (codeDao.countByType(key) > 0 || recordDao.countByType(key) > 0) return@withTransaction false
         templateDao.deleteByType(key)
         typeDao.delete(key) > 0
     }
 
     private suspend fun generateTypeKey(): String {
         val existing = typeDao.getAll().mapTo(HashSet()) { it.key }.apply {
-            addAll(codeDao.getAll().map { it.type })
-            addAll(recordDao.getAll().map { it.type })
+            addAll(codeDao.distinctTypes())
+            addAll(recordDao.distinctTypes())
         }
         var i = 1
         while (true) {
@@ -614,13 +633,28 @@ class CardRepository(private val db: AppDatabase, private val imageStore: ImageS
                 }
 
                 var recordsAdded = 0
+                val existingRecords = recordDao.getAll().mapTo(HashSet()) {
+                    Triple(it.code, it.type, it.createdAt)
+                }
+                var nextOrphanCardId = minOf(recordDao.minCardCodeId() ?: 0L, 0L) - 1L
                 data.deliveryRecords.forEach { backup ->
                     val localCardId = idMap[backup.cardCodeId]
                         ?: codeDao.findByCode(backup.code)?.id
-                        ?: return@forEach
-                    if (recordDao.findByCardId(localCardId) == null) {
-                        val inserted = recordDao.insert(backup.copy(id = 0L, cardCodeId = localCardId))
-                        if (inserted > 0L) recordsAdded++
+                    if (localCardId != null) {
+                        if (recordDao.findByCardId(localCardId) == null) {
+                            val inserted = recordDao.insert(backup.copy(id = 0L, cardCodeId = localCardId))
+                            if (inserted > 0L) {
+                                recordsAdded++
+                                existingRecords += Triple(backup.code, backup.type, backup.createdAt)
+                            }
+                        }
+                    } else if (existingRecords.add(Triple(backup.code, backup.type, backup.createdAt))) {
+                        // 原卡密已从库存删除但历史记录仍在：用不冲突的负 ID 保留这份发货快照
+                        val inserted = recordDao.insert(backup.copy(id = 0L, cardCodeId = nextOrphanCardId))
+                        if (inserted > 0L) {
+                            nextOrphanCardId--
+                            recordsAdded++
+                        }
                     }
                 }
 

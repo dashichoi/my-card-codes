@@ -120,10 +120,6 @@
                 android:scrollbars="none">
                 <LinearLayout android:id="@+id/advancedFilters" android:layout_width="wrap_content" android:layout_height="wrap_content"
                     android:orientation="horizontal">
-                    <com.google.android.material.button.MaterialButton android:id="@+id/filterStatus"
-                        android:visibility="gone"
-                        style="@style/Widget.Material3.Button.TextButton" android:layout_width="wrap_content"
-                        android:layout_height="48dp" android:text="全部状态 ▾" />
                     <com.google.android.material.button.MaterialButton android:id="@+id/filterExpiry"
                         style="@style/Widget.Material3.Button.TextButton" android:layout_width="wrap_content"
                         android:layout_height="48dp" android:text="有效期 ▾" />
@@ -132,60 +128,6 @@
                         android:layout_height="48dp" android:text="按批次 ▾" />
                 </LinearLayout>
             </HorizontalScrollView>
-            </LinearLayout>
-            <!-- 三态统计 -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:visibility="gone"
-                android:orientation="horizontal">
-
-                <com.google.android.material.card.MaterialCardView
-                    style="@style/Widget.CardManager.Card"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginEnd="6dp"
-                    android:layout_weight="1"
-                    app:cardCornerRadius="14dp">
-
-                    <include
-                        android:id="@+id/statUnused"
-                        layout="@layout/view_stat"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content" />
-                </com.google.android.material.card.MaterialCardView>
-
-                <com.google.android.material.card.MaterialCardView
-                    style="@style/Widget.CardManager.Card"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="3dp"
-                    android:layout_marginEnd="3dp"
-                    android:layout_weight="1"
-                    app:cardCornerRadius="14dp">
-
-                    <include
-                        android:id="@+id/statGenerated"
-                        layout="@layout/view_stat"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content" />
-                </com.google.android.material.card.MaterialCardView>
-
-                <com.google.android.material.card.MaterialCardView
-                    style="@style/Widget.CardManager.Card"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
-                    android:layout_weight="1"
-                    app:cardCornerRadius="14dp">
-
-                    <include
-                        android:id="@+id/statShipped"
-                        layout="@layout/view_stat"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content" />
-                </com.google.android.material.card.MaterialCardView>
             </LinearLayout>
 
             <!-- 列表 / 空状态 -->

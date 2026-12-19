@@ -102,8 +102,13 @@ class QuickCopyFragment : Fragment(R.layout.fragment_quick) {
         binding.list.itemAnimator = null
         attachSwipeHelper()
 
+        binding.btnClearSearch.setOnClickListener {
+            binding.searchInput.text?.clear()
+        }
         binding.searchInput.doOnTextChanged { text, _, _, _ ->
-            viewModel.setQuery(text?.toString().orEmpty())
+            val value = text?.toString().orEmpty()
+            binding.btnClearSearch.isVisible = value.isNotEmpty()
+            viewModel.setQuery(value)
         }
         binding.fabNew.setOnClickListener { openEditor(null) }
         binding.btnEmptyNew.setOnClickListener { openEditor(null) }
@@ -147,12 +152,6 @@ class QuickCopyFragment : Fragment(R.layout.fragment_quick) {
     }
 
     private fun render(state: QuickUiState) {
-        binding.subtitle.text = if (state.allCount == 0) {
-            getString(R.string.quick_subtitle)
-        } else {
-            getString(R.string.quick_count, state.allCount)
-        }
-
         adapter.submitList(state.items)
         val empty = state.items.isEmpty()
         binding.emptyState.isVisible = empty

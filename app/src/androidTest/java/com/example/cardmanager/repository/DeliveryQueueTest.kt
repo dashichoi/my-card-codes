@@ -212,4 +212,54 @@ class DeliveryQueueTest {
         assertEquals(1, db.cardCodeDao().count("A", CardStatus.UNUSED))
         assertTrue(db.deliveryRecordDao().getAll().isEmpty())
     }
+
+    @Test fun mergeRestorePreservesOrphanDeliveryRecordsWithoutDuplicates() = runBlocking {
+        val orphan = DeliveryRecord(
+            id = 10,
+            cardCodeId = 999,
+            code = "DELETED-CODE-001",
+            type = "A",
+            content = "卡密：DELETED-CODE-001",
+            createdAt = 1_700_000_000_000L,
+            status = DeliveryStatus.SHIPPED,
+            shippedAt = 1_700_000_001_000L
+        )
+        val backup = BackupData(
+            exportedAt = 1_700_000_002_000L,
+            cardCodes = emptyList(),
+            templates = emptyList(),
+            deliveryRecords = listOf(orphan)
+        )
+        val first = repository.restoreBackup(backup, replaceExisting = false)
+        assertEquals(1, first.recordsAdded)
+        assertEquals(1, db.deliveryRecordDao().getAll().size)
+        assertEquals("DELETED-CODE-001", db.deliveryRecordDao().getAll().single().code)
+
+        // 重复合并同一备份不产生重复记录
+        val second = repository.restoreBackup(backup, replaceExisting = false)
+        assertEquals(0, second.recordsAdded)
+        assertEquals(1, db.deliveryRecordDao().getAll().size)
+    }
+
+    @Test fun todayShippedCountOnlyCountsTodayShippedRecords() = runBlocking {
+        val now = System.currentTimeMillis()
+        val twoDaysAgo = now - 2 * 86_400_000L
+        val oldCard = db.cardCodeDao().insert(CardCode(code = "OLD-SHIPPED", type = "A", status = CardStatus.SHIPPED))
+        db.deliveryRecordDao().insert(
+            DeliveryRecord(
+                cardCodeId = oldCard,
+                code = "OLD-SHIPPED",
+                type = "A",
+                content = "OLD-SHIPPED",
+                createdAt = twoDaysAgo,
+                status = DeliveryStatus.SHIPPED,
+                shippedAt = twoDaysAgo
+            )
+        )
+        repository.importCodes("A", "TODAY-1")
+        assertEquals(0, repository.observeTodayShippedCount().first())
+        repository.deliver("A", immediate = true)
+        assertEquals(1, repository.observeTodayShippedCount().first())
+        assertEquals(2, repository.observeShippedCount().first())
+    }
 }

@@ -47,14 +47,6 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         _binding = FragmentDeliverBinding.bind(view)
-        (binding.previewTag.parent as ViewGroup).also { parent ->
-            parent.removeView(binding.previewTag)
-            parent.isVisible = false
-        }
-        (binding.ticketType.parent as ViewGroup).removeView(binding.ticketType)
-        binding.ticketMetaRow.addView(binding.previewTag)
-        binding.ticketMetaRow.addView(binding.ticketType, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        binding.ticketType.gravity = android.view.Gravity.END
         childFragmentManager.setFragmentResultListener(TypePickerDialog.RESULT, viewLifecycleOwner) { _, result ->
             val selected = result.getString("type") ?: return@setFragmentResultListener
             if (selected != viewModel.uiState.value.type) viewModel.selectType(selected)
@@ -114,6 +106,15 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
             } else {
                 (activity as? MainActivity)?.openTemplate(state.type)
             }
+        }
+        binding.statStockCard.setOnClickListener {
+            (activity as? MainActivity)?.openInventory(viewModel.uiState.value.type)
+        }
+        binding.statTodayCard.setOnClickListener {
+            (activity as? MainActivity)?.showHistory(HistoryDateFilter.TODAY)
+        }
+        binding.statShippedCard.setOnClickListener {
+            (activity as? MainActivity)?.showHistory(HistoryDateFilter.ALL)
         }
         binding.btnMore.setOnClickListener { showOverflowMenu(it) }
 
@@ -176,39 +177,6 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
         }
         binding.btnEditTemplate.isEnabled = !state.busy && state.type.isNotEmpty()
         binding.btnEditTemplate.alpha = if (binding.btnEditTemplate.isEnabled) 1f else 0.45f
-        binding.subtitle.text = if (state.waiting > 0) {
-            getString(R.string.deliver_queue_count, state.waiting)
-        } else getString(R.string.deliver_subtitle)
-        binding.queueStep.text = getString(
-            if (record != null) R.string.deliver_step_sending else R.string.deliver_step_waiting
-        )
-
-        binding.previewMeta.text = when {
-            record != null -> getString(R.string.deliver_preview_meta_generated, Formatters.clock(record.createdAt))
-            state.nextCard != null -> getString(R.string.deliver_preview_meta_next)
-            else -> getString(R.string.deliver_preview_meta_example)
-        }
-        binding.previewTag.text = getString(
-            when {
-                record != null -> R.string.deliver_tag_generated
-                state.nextCard != null -> R.string.deliver_tag_next
-                else -> R.string.deliver_tag_example
-            }
-        )
-        if (state.selectionConflict) {
-            binding.previewMeta.text = "本次指定未执行，请先处理待确认发货的卡密"
-            binding.previewTag.text = "选卡冲突"
-        } else if (state.selectionUnavailable) {
-            binding.previewMeta.text = "所选卡密已失效，请重新选择"
-            binding.previewTag.text = "重新选择"
-        } else if (state.manualSelection && record == null) {
-            binding.previewMeta.text = "已手动指定本次发货卡密"
-            binding.previewTag.text = "手动选择"
-        }
-        val tagBg = if (record != null) R.color.amber_bg else R.color.hero_tag_bg
-        val tagFg = if (record != null) R.color.amber_text else R.color.hero_on
-        binding.previewTag.backgroundTintList = ContextCompat.getColorStateList(requireContext(), tagBg)
-        binding.previewTag.setTextColor(ContextCompat.getColor(requireContext(), tagFg))
 
         val previewCode = record?.code ?: state.nextCard?.code ?: getString(R.string.deliver_example_code)
         binding.ticketCode.text = if (state.selectionConflict || state.selectionUnavailable) "请重新选择卡密" else record?.code ?: state.nextCard?.code ?: "当前暂无可用卡密"
@@ -314,7 +282,6 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
         // hero 卡是深靛蓝底，到期文案必须用浅色；只有临近/已到期换成醒目浅黄
         ui.ticketExpiry.setTextColor(ContextCompat.getColor(requireContext(),
             if (CardExpiry.isSoon(expiry, now) || CardExpiry.isExpired(expiry, now)) R.color.hero_warn else R.color.hero_on_dim))
-        ui.previewNote.isVisible = false
         ui.previewSafetyNote.text = getString(
             if (pending) R.string.deliver_note_generated else R.string.deliver_note_idle
         )
@@ -331,11 +298,6 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
         val warn = pending || CardExpiry.isSoon(expiry, now) || CardExpiry.isExpired(expiry, now)
         ui.previewTag.backgroundTintList = ContextCompat.getColorStateList(requireContext(), if (warn) R.color.amber_bg else R.color.brand_container)
         ui.previewTag.setTextColor(ContextCompat.getColor(requireContext(), if (warn) R.color.amber_text else R.color.brand))
-        val summary = if (pending) getString(R.string.deliver_pending_stock, (state.waiting - 1).coerceAtLeast(0))
-            else getString(R.string.deliver_next_stock, state.waiting)
-        ui.previewNote.text = if (pending) "$summary · 已取出任务不会换卡" else "$summary · 自动按先到期先出，未设期限最后"
-        ui.previewNote.setTextColor(ContextCompat.getColor(requireContext(),
-            if (CardExpiry.isSoon(expiry, now) || CardExpiry.isExpired(expiry, now)) R.color.amber_text else R.color.text_secondary))
     }
 
     private fun renderSegments(rendered: TemplateRenderer.Rendered?, code: String) {
@@ -397,20 +359,24 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
         return builder
     }
 
-    /** 工作台顶部统计：在库 / 待确认 / 累计发货。 */
+    /** 工作台顶部统计：在库 / 今日发货 / 累计发货。 */
     private suspend fun bindStats() {
         val repository = (requireActivity().application as CardManagerApp).repository
         combine(
             repository.observeCounts(),
+            repository.observeTodayShippedCount(),
             repository.observeShippedCount()
-        ) { counts, records ->
-            counts.filter { it.status == CardStatus.UNUSED }.sumOf { it.count } to
-                (counts.filter { it.status == CardStatus.GENERATED }.sumOf { it.count } to records)
-        }.collect { (stock, pendingTotal) ->
+        ) { counts, todayShipped, totalShipped ->
+            Triple(
+                counts.filter { it.status == CardStatus.UNUSED }.sumOf { it.count },
+                todayShipped,
+                totalShipped
+            )
+        }.collect { (stock, today, total) ->
             if (_binding == null) return@collect
             binding.statStockValue.text = stock.toString()
-            binding.statPendingValue.text = pendingTotal.first.toString()
-            binding.statShippedValue.text = pendingTotal.second.toString()
+            binding.statPendingValue.text = today.toString()
+            binding.statShippedValue.text = total.toString()
         }
     }
 
@@ -451,14 +417,10 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
         PopupMenu(requireContext(), anchor).apply {
             menu.add(0, MENU_TYPE_NAMES, 0, R.string.type_names)
             menu.add(0, MENU_BACKUP, 1, R.string.template_backup)
-            menu.add(0, MENU_APPEARANCE, 2, R.string.appearance_title)
-            menu.add(0, MENU_ABOUT, 3, R.string.about_title)
             setOnMenuItemClickListener { item ->
                 when (item.itemId) {
                     MENU_TYPE_NAMES -> (activity as? MainActivity)?.showTypeManagerDialog()
                     MENU_BACKUP -> (activity as? MainActivity)?.showBackupDialog()
-                    MENU_APPEARANCE -> (activity as? MainActivity)?.showAppearanceDialog()
-                    MENU_ABOUT -> (activity as? MainActivity)?.showAbout()
                 }
                 true
             }
@@ -468,7 +430,5 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
     private companion object {
         const val MENU_TYPE_NAMES = 1
         const val MENU_BACKUP = 2
-        const val MENU_APPEARANCE = 4
-        const val MENU_ABOUT = 3
     }
 }
