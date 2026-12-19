@@ -178,4 +178,38 @@ class DeliveryQueueTest {
         assertEquals(2, db.cardCodeDao().count("A", CardStatus.UNUSED))
         assertEquals(1, db.deliveryRecordDao().getAll().size)
     }
+
+    @Test fun immediateDeliverShipsDirectlyAndUndoReturnsCardToStock() = runBlocking {
+        repository.importCodes("A", "FIRST\nSECOND")
+        val outcome = repository.deliver("A", immediate = true) as DeliverOutcome.Success
+        assertEquals("FIRST", outcome.record.code)
+        assertEquals(DeliveryStatus.SHIPPED, outcome.record.status)
+        assertNotNull(outcome.record.shippedAt)
+        assertEquals(1, outcome.remaining)
+        assertEquals(1, db.cardCodeDao().count("A", CardStatus.UNUSED))
+        assertEquals(1, db.cardCodeDao().count("A", CardStatus.SHIPPED))
+        assertEquals("SECOND", repository.observeFirstUnused("A").first()?.code)
+
+        val undo = repository.undoDelivery(outcome.record.id)
+        assertTrue(undo is UndoOutcome.Success)
+        assertEquals("FIRST", (undo as UndoOutcome.Success).code)
+        assertFalse(undo.expired)
+        assertEquals(2, db.cardCodeDao().count("A", CardStatus.UNUSED))
+        assertEquals(0, db.cardCodeDao().count("A", CardStatus.SHIPPED))
+        assertTrue(db.deliveryRecordDao().getAll().isEmpty())
+        assertEquals("FIRST", repository.observeFirstUnused("A").first()?.code)
+
+        val redeliver = repository.deliver("A", immediate = true) as DeliverOutcome.Success
+        assertEquals("FIRST", redeliver.record.code)
+        assertEquals(DeliveryStatus.SHIPPED, redeliver.record.status)
+    }
+
+    @Test fun undoCardDeliveryRevertsShippedOrGeneratedCardAndDeletesRecord() = runBlocking {
+        repository.importCodes("A", "CARD-1")
+        val outcome = repository.deliver("A", immediate = true) as DeliverOutcome.Success
+        val undo = repository.undoCardDelivery(outcome.record.cardCodeId)
+        assertTrue(undo is UndoOutcome.Success)
+        assertEquals(1, db.cardCodeDao().count("A", CardStatus.UNUSED))
+        assertTrue(db.deliveryRecordDao().getAll().isEmpty())
+    }
 }

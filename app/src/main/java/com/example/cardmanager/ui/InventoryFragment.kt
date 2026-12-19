@@ -176,7 +176,7 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
     override fun onHiddenChanged(hidden: Boolean) {
         super.onHiddenChanged(hidden)
         if (!hidden && _binding != null) {
-            viewModel.selectType((requireActivity().application as CardManagerApp).prefs.selectedType)
+            viewModel.syncSelectedTypeFromPrefs()
         }
     }
 
@@ -329,18 +329,23 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
             if (card.status == CardStatus.UNUSED && !CardExpiry.isExpired(card.expiresAt)) {
                 menu.add(0, MENU_USE_CARD, 1, "用这张发货")
             }
-            if (card.status == CardStatus.GENERATED) menu.add(0, MENU_MARK_SHIPPED, 1, "标记已发货")
+            if (card.status == CardStatus.GENERATED) menu.add(0, MENU_MARK_SHIPPED, 1, "确认已发货")
+            if (card.status == CardStatus.SHIPPED || card.status == CardStatus.GENERATED) {
+                menu.add(0, MENU_UNDO_DELIVERY, 1, "撤回并放回库存")
+            }
             menu.add(0, MENU_EXPIRY, 1, "设置有效期")
             menu.add(0, MENU_DELETE, 2, R.string.delete)
             setOnMenuItemClickListener { item ->
                 when (item.itemId) {
                     MENU_COPY -> copyCode(card)
                     MENU_USE_CARD -> (activity as? MainActivity)?.openDelivery(card.type, card.id)
-                    MENU_MARK_SHIPPED -> MaterialAlertDialogBuilder(requireContext())
-                        .setTitle("确认这张卡密已发货？")
-                        .setMessage("卡密：${card.code}\n请确认已经发送给客户。本操作更新现有发货记录，不会再取一张卡。")
-                        .setNegativeButton("取消", null)
-                        .setPositiveButton("确认已发货") { _, _ -> viewModel.markCardShipped(card.id) }.show()
+                    MENU_MARK_SHIPPED -> viewModel.markCardShipped(card.id)
+                    MENU_UNDO_DELIVERY -> MaterialAlertDialogBuilder(requireContext())
+                        .setTitle(R.string.deliver_undo_title)
+                        .setMessage(getString(R.string.deliver_undo_message, card.code))
+                        .setNegativeButton(R.string.cancel, null)
+                        .setPositiveButton(R.string.deliver_undo_action) { _, _ -> viewModel.undoCardDelivery(card.id) }
+                        .show()
                     MENU_EXPIRY -> chooseExpiry(card.expiresAt) { viewModel.updateExpiry(card.id, it) }
                     MENU_DELETE -> confirmDelete(card)
                 }
@@ -443,5 +448,6 @@ class InventoryFragment : Fragment(R.layout.fragment_inventory) {
         const val MENU_BULK = 6
         const val MENU_USE_CARD = 7
         const val MENU_MARK_SHIPPED = 8
+        const val MENU_UNDO_DELIVERY = 9
     }
 }

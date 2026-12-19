@@ -21,6 +21,13 @@ sealed interface DeliverOutcome {
     data class Failed(val message: String) : DeliverOutcome
 }
 
+sealed interface UndoOutcome {
+    data class Success(val code: String, val expired: Boolean) : UndoOutcome
+    data object NotFound : UndoOutcome
+    data object CardDeleted : UndoOutcome
+    data class Failed(val message: String) : UndoOutcome
+}
+
 /** 备份文件结构；字段名即 JSON 键，改动需要升 version。 */
 data class BackupData(
     val app: String = "cardmanager",

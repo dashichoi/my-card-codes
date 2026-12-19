@@ -41,8 +41,9 @@ class CardManagerApp : Application() {
                 repository.ensureDefaultTypes { key -> prefs.legacyTypeName(key) }
                 prefs.clearLegacyTypeNames()
                 if (!prefs.demoDataAdded) {
-                    repository.ensureDemoData()
+                    val demoType = repository.ensureDemoData()
                     prefs.demoDataAdded = true
+                    if (!prefs.hasSelectedType) prefs.selectedType = demoType
                     prefs.notifyTypesChanged()
                 }
                 if (!prefs.quickDemoAdded) {

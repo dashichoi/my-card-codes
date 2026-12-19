@@ -75,4 +75,14 @@ class TemplateRendererTest {
         val rendered = TemplateRenderer.render(messy, "X-1", fixedNow)
         assertFalse(rendered.fullText.contains("\n\n\n"))
     }
+
+    @Test
+    fun `snapshot keeps disclaimer segment highlighted`() {
+        val rendered = TemplateRenderer.render(template, "ABCD-1111", fixedNow)
+        val snapshot = TemplateRenderer.renderSnapshot(rendered.fullText, template.disclaimer)
+        assertEquals(2, snapshot.segments.size)
+        assertFalse(snapshot.segments[0].isDisclaimer)
+        assertTrue(snapshot.segments[1].isDisclaimer)
+        assertEquals(template.disclaimer, snapshot.segments[1].text)
+    }
 }

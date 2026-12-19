@@ -308,25 +308,29 @@ class HistoryFragment : Fragment(R.layout.fragment_history) {
         }
 
         dialogBinding.btnMarkShipped.isVisible = record.status != DeliveryStatus.SHIPPED
+        dialogBinding.btnUndoDelivery.setOnClickListener {
+            MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.deliver_undo_title)
+                .setMessage(getString(R.string.deliver_undo_message, record.code))
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.deliver_undo_action) { _, _ ->
+                    viewModel.undoDelivery(record)
+                    dialog.dismiss()
+                }
+                .show()
+        }
         dialogBinding.btnCopy.setOnClickListener {
             try {
                 requireContext().copyToClipboard("卡密", record.content)
                 showMessage(getString(R.string.copied))
                 dialog.dismiss()
             } catch (e: Exception) {
-                showMessage("复制失败，请重试；原待确认任务已保留")
+                showMessage("复制失败，请重试")
             }
         }
         dialogBinding.btnMarkShipped.setOnClickListener {
-            MaterialAlertDialogBuilder(requireContext())
-                .setTitle(R.string.deliver_confirm_ship_title)
-                .setMessage(getString(R.string.deliver_confirm_ship_message, record.code))
-                .setNegativeButton(R.string.cancel, null)
-                .setPositiveButton(R.string.deliver_confirm_ship_action) { _, _ ->
-                    viewModel.markShipped(record)
-                    dialog.dismiss()
-                }
-                .show()
+            viewModel.markShipped(record)
+            dialog.dismiss()
         }
 
         dialog.setOnShowListener {

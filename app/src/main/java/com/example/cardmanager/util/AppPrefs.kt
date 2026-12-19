@@ -19,9 +19,15 @@ class AppPrefs(context: Context) {
         _namesChanged.value = System.currentTimeMillis()
     }
 
+    val hasSelectedType: Boolean
+        get() = !sp.getString(KEY_TYPE, null).isNullOrBlank()
+
+    val selectedTypeOrNull: String?
+        get() = sp.getString(KEY_TYPE, null)?.takeIf { it.isNotBlank() }
+
     /** 上次选择的类型 key；可能指向已删除的类型，调用方需回退到列表第一个。 */
     var selectedType: String
-        get() = sp.getString(KEY_TYPE, null)?.takeIf { it.isNotBlank() } ?: "A"
+        get() = selectedTypeOrNull ?: "A"
         set(value) {
             sp.edit().putString(KEY_TYPE, value).apply()
         }

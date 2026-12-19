@@ -391,7 +391,12 @@ class CardRepository(private val db: AppDatabase, private val imageStore: ImageS
 
     // ---------- 发货 ----------
 
-    suspend fun deliver(type: String, now: Long? = null, cardId: Long? = null): DeliverOutcome {
+    suspend fun deliver(
+        type: String,
+        now: Long? = null,
+        cardId: Long? = null,
+        immediate: Boolean = false
+    ): DeliverOutcome {
         return try {
             db.withTransaction {
                 require(typeDao.get(type)?.isArchived != true) { "该类型已归档，请先恢复类型" }
@@ -417,7 +422,11 @@ class CardRepository(private val db: AppDatabase, private val imageStore: ImageS
                 val rendered = TemplateRenderer.render(template, card.code, pickedAt)
                 require(rendered.fullText.contains(card.code)) { "模板必须包含卡密变量 {card_code}，且卡密所在行不能被空变量删除" }
                 val commitAt = now ?: System.currentTimeMillis()
-                val updated = codeDao.markGenerated(card.id, CardStatus.GENERATED, commitAt)
+                val updated = if (immediate) {
+                    codeDao.markShippedDirect(card.id, commitAt, commitAt)
+                } else {
+                    codeDao.markGenerated(card.id, CardStatus.GENERATED, commitAt)
+                }
                 if (updated != 1) {
                     // 抛异常触发事务回滚，避免「扣了库存却没记录」
                     error(if (CardExpiry.isExpired(card.expiresAt, commitAt)) "该卡密刚刚到期，请重试" else "库存状态已变化，请重试")
@@ -429,7 +438,8 @@ class CardRepository(private val db: AppDatabase, private val imageStore: ImageS
                     type = type,
                     content = rendered.fullText,
                     createdAt = pickedAt,
-                    status = DeliveryStatus.PENDING
+                    status = if (immediate) DeliveryStatus.SHIPPED else DeliveryStatus.PENDING,
+                    shippedAt = if (immediate) commitAt else null
                 )
                 val recordId = recordDao.insert(record)
                 if (recordId <= 0) {
@@ -479,6 +489,47 @@ class CardRepository(private val db: AppDatabase, private val imageStore: ImageS
         check(recordDao.markShipped(record.id, now) == 1) { "发货记录状态已变化，请重试" }
         check(codeDao.markShipped(cardId, now) == 1) { "卡密状态已变化，请重试" }
         true
+    }
+
+    /** 撤回发货记录：同一事务内删除记录并把对应卡密放回待取出库存。 */
+    suspend fun undoDelivery(recordId: Long, now: Long = System.currentTimeMillis()): UndoOutcome {
+        return try {
+            db.withTransaction {
+                val record = recordDao.findById(recordId) ?: return@withTransaction UndoOutcome.NotFound
+                val card = codeDao.findById(record.cardCodeId) ?: return@withTransaction UndoOutcome.CardDeleted
+                if (card.status != CardStatus.SHIPPED && card.status != CardStatus.GENERATED) {
+                    return@withTransaction UndoOutcome.Failed("该卡密已在待取出库存中")
+                }
+                check(codeDao.revertToUnused(card.id) == 1) { "卡密状态已变化，请重试" }
+                check(recordDao.deleteById(record.id) == 1) { "发货记录状态已变化，请重试" }
+                UndoOutcome.Success(card.code, CardExpiry.isExpired(card.expiresAt, now))
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            UndoOutcome.Failed(e.message ?: "撤回失败，数据未变动")
+        }
+    }
+
+    /** 从库存页按卡密 ID 撤回已发货或待确认状态，并清理关联发货记录。 */
+    suspend fun undoCardDelivery(cardId: Long, now: Long = System.currentTimeMillis()): UndoOutcome {
+        return try {
+            db.withTransaction {
+                val card = codeDao.findById(cardId) ?: return@withTransaction UndoOutcome.CardDeleted
+                if (card.status != CardStatus.SHIPPED && card.status != CardStatus.GENERATED) {
+                    return@withTransaction UndoOutcome.Failed("该卡密无需撤回")
+                }
+                check(codeDao.revertToUnused(card.id) == 1) { "卡密状态已变化，请重试" }
+                recordDao.findByCardId(card.id)?.let { record ->
+                    check(recordDao.deleteById(record.id) == 1) { "发货记录状态已变化，请重试" }
+                }
+                UndoOutcome.Success(card.code, CardExpiry.isExpired(card.expiresAt, now))
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            UndoOutcome.Failed(e.message ?: "撤回失败，数据未变动")
+        }
     }
 
     /**

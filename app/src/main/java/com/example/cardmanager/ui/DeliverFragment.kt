@@ -25,10 +25,7 @@ import com.example.cardmanager.data.CardStatus
 import com.example.cardmanager.MainActivity
 import com.example.cardmanager.R
 import com.example.cardmanager.databinding.FragmentDeliverBinding
-import com.example.cardmanager.databinding.DialogDeliveryBinding
 import com.example.cardmanager.data.DeliveryRecord
-import androidx.appcompat.app.AlertDialog
-import com.example.cardmanager.ui.view.TypeCardView
 import com.example.cardmanager.util.Formatters
 import com.example.cardmanager.util.CardExpiry
 import com.example.cardmanager.util.ExpiryText
@@ -42,8 +39,6 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
 
     private var _binding: FragmentDeliverBinding? = null
     private val binding get() = _binding!!
-    private var shippingDialog: AlertDialog? = null
-    private var shippingRecordId: Long? = null
     private var pendingCard: Pair<String, Long>? = null
 
     private val viewModel: DeliverViewModel by lazy {
@@ -81,29 +76,44 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
                 viewModel.selectCard(type, result.getLong("card").takeIf { result.containsKey("card") })
             }
         }
-        binding.btnChooseCard.setOnClickListener { showCardChoice() }
+        binding.btnChooseCard.setOnClickListener {
+            val state = viewModel.uiState.value
+            when {
+                state.selectionConflict -> showSelectionConflict(state)
+                state.currentRecord != null -> viewModel.copyCurrent()
+                else -> showCardChoice()
+            }
+        }
 
         binding.btnPrimary.setOnClickListener {
             val state = viewModel.uiState.value
             when {
                 state.selectionConflict -> showSelectionConflict(state)
                 state.currentRecord != null -> {
-                    viewModel.copyCurrent()
-                    showDeliveryDetail(state.currentRecord)
+                    binding.root.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                    viewModel.markCurrentShipped(state.currentRecord.id)
                 }
                 state.selectionUnavailable -> showCardChoice()
                 state.type.isEmpty() -> (activity as? MainActivity)?.showMessage(getString(R.string.type_empty))
                 state.unused <= 0 -> (activity as? MainActivity)?.openInventory(state.type)
                 else -> {
                     binding.root.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                    confirmGenerate(state)
+                    confirmDeliver(state)
                 }
             }
         }
-        binding.btnMarkShipped.setOnClickListener { confirmMarkShipped() }
         binding.recentCard.setOnClickListener { viewModel.copyLatest() }
+        binding.btnRecentCopy.setOnClickListener { viewModel.copyLatest() }
+        binding.btnRecentUndo.setOnClickListener {
+            viewModel.uiState.value.latestRecord?.let(::confirmUndo)
+        }
         binding.btnEditTemplate.setOnClickListener {
-            (activity as? MainActivity)?.openTemplate(viewModel.uiState.value.type)
+            val state = viewModel.uiState.value
+            if (state.currentRecord != null && !state.selectionConflict) {
+                confirmUndo(state.currentRecord)
+            } else {
+                (activity as? MainActivity)?.openTemplate(state.type)
+            }
         }
         binding.btnMore.setOnClickListener { showOverflowMenu(it) }
 
@@ -123,7 +133,6 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
     }
 
     override fun onDestroyView() {
-        shippingDialog?.dismiss()
         super.onDestroyView()
         _binding = null
     }
@@ -139,9 +148,8 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
 
     override fun onHiddenChanged(hidden: Boolean) {
         super.onHiddenChanged(hidden)
-        if (hidden) shippingDialog?.dismiss()
-        else if (_binding != null) {
-            viewModel.selectType((requireActivity().application as CardManagerApp).prefs.selectedType)
+        if (!hidden && _binding != null) {
+            viewModel.syncSelectedTypeFromPrefs()
         }
     }
 
@@ -152,8 +160,22 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
         val currentName = state.currentTypeName
 
         val record = state.currentRecord
-        binding.btnChooseCard.text = if (state.selectionConflict) "处理冲突" else if (state.manualSelection && record == null) "更换卡密" else "指定卡密"
-        binding.btnChooseCard.isEnabled = !state.busy && (record == null || state.selectionConflict) && state.type.isNotEmpty()
+        binding.btnChooseCard.text = when {
+            state.selectionConflict -> "处理冲突"
+            record != null -> getString(R.string.deliver_copy_again)
+            state.manualSelection -> "更换卡密"
+            else -> "指定卡密"
+        }
+        binding.btnChooseCard.isEnabled = !state.busy && state.type.isNotEmpty() &&
+            (record != null || state.selectionConflict || state.unused > 0)
+        binding.btnChooseCard.alpha = if (binding.btnChooseCard.isEnabled) 1f else 0.45f
+        binding.btnEditTemplate.text = if (record != null && !state.selectionConflict) {
+            getString(R.string.deliver_undo)
+        } else {
+            getString(R.string.deliver_edit_template)
+        }
+        binding.btnEditTemplate.isEnabled = !state.busy && state.type.isNotEmpty()
+        binding.btnEditTemplate.alpha = if (binding.btnEditTemplate.isEnabled) 1f else 0.45f
         binding.subtitle.text = if (state.waiting > 0) {
             getString(R.string.deliver_queue_count, state.waiting)
         } else getString(R.string.deliver_subtitle)
@@ -201,8 +223,8 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
                 binding.btnPrimary.setIconResource(R.drawable.ic_copy)
             }
             record != null -> {
-                binding.btnPrimary.text = getString(R.string.deliver_copy_again)
-                binding.btnPrimary.setIconResource(R.drawable.ic_copy)
+                binding.btnPrimary.text = getString(R.string.deliver_mark_shipped)
+                binding.btnPrimary.setIconResource(R.drawable.ic_check)
             }
             state.selectionUnavailable -> {
                 binding.btnPrimary.text = "重新选择卡密"
@@ -218,11 +240,6 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
             }
         }
         binding.btnPrimary.isEnabled = !state.busy && state.type.isNotEmpty()
-        binding.btnMarkShipped.isVisible = record != null
-        binding.btnMarkShipped.isEnabled = !state.busy
-        binding.actionNote.text = getString(
-            if (record != null) R.string.deliver_note_generated else R.string.deliver_note_idle
-        )
 
         val latest = state.latestRecord
         binding.recentCard.isVisible = latest != null && latest.id != record?.id
@@ -231,6 +248,8 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
             binding.recentCode.text = latest.code
             binding.recentTime.text = Formatters.friendlyTime(latest.createdAt)
             StatusStyles.recordStatus(binding.recentStatus, latest.status)
+            binding.btnRecentCopy.isEnabled = !state.busy
+            binding.btnRecentUndo.isEnabled = !state.busy
         }
     }
 
@@ -251,21 +270,34 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
             .setTitle("本次指定卡密未执行")
             .setMessage("当前类型已有另一张卡密待确认发货：${state.currentRecord?.code ?: "请检查库存"}。\n不会复制或自动切换到你刚指定的卡密，请先处理现有发货。")
             .setNegativeButton("取消本次指定") { _, _ -> viewModel.selectCard(state.type, null) }
-            .setPositiveButton("查看待确认发货") { _, _ ->
+            .setPositiveButton("去处理当前卡密") { _, _ ->
                 viewModel.selectCard(state.type, null)
-                state.currentRecord?.let { showDeliveryDetail(it) }
             }
             .setOnCancelListener { viewModel.selectCard(state.type, null) }
             .show()
     }
 
-    private fun confirmGenerate(state: DeliverUiState) {
+    private fun confirmDeliver(state: DeliverUiState) {
         val card = state.nextCard ?: return
         MaterialAlertDialogBuilder(requireContext())
-            .setTitle("确认使用这张卡密发货？")
-            .setMessage("类型：${state.currentTypeName}\n卡密：${card.code}\n到期：${card.expiresAt?.let { ExpiryText.format(it) } ?: "不设期限"}\n确认后取出并复制，该卡密将进入待确认发货。")
-            .setNegativeButton("取消", null)
-            .setPositiveButton("确认发货") { _, _ -> viewModel.generate(state.type, card.id) }.show()
+            .setTitle("确认发货并复制？")
+            .setMessage(
+                "类型：${state.currentTypeName}\n卡密：${card.code}\n到期：${card.expiresAt?.let { ExpiryText.format(it) } ?: "不设期限"}\n\n确认后将立即出库并复制发货文案，发错可在下方或发货记录中撤回放回库存。"
+            )
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton("确认发货") { _, _ -> viewModel.generate(state.type, card.id) }
+            .show()
+    }
+
+    private fun confirmUndo(record: DeliveryRecord) {
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.deliver_undo_title)
+            .setMessage(getString(R.string.deliver_undo_message, record.code))
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.deliver_undo_action) { _, _ ->
+                viewModel.undoDelivery(record.id)
+            }
+            .show()
     }
 
     private fun renderStockNote(state: DeliverUiState, now: Long = System.currentTimeMillis()) {
@@ -283,7 +315,9 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
         ui.ticketExpiry.setTextColor(ContextCompat.getColor(requireContext(),
             if (CardExpiry.isSoon(expiry, now) || CardExpiry.isExpired(expiry, now)) R.color.hero_warn else R.color.hero_on_dim))
         ui.previewNote.isVisible = false
-        ui.previewSafetyNote.text = if (pending) "已取出的卡密不会更换，复制不会再次扣库存。" else "选卡不扣库存，确认取出才会预留这一张。"
+        ui.previewSafetyNote.text = getString(
+            if (pending) R.string.deliver_note_generated else R.string.deliver_note_idle
+        )
         ui.previewTag.text = when {
             state.selectionConflict -> "选卡冲突"
             state.selectionUnavailable -> "重新选择"
@@ -385,8 +419,12 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
         when (event) {
             is DeliverEvent.Generated -> {
                 requireContext().copyToClipboard("卡密", event.record.content)
-                activity.showMessage(getString(R.string.deliver_copied, event.remaining))
-                showDeliveryDetail(event.record)
+                val msg = if (event.remaining > 0) {
+                    getString(R.string.deliver_copied, event.remaining)
+                } else {
+                    getString(R.string.deliver_copied_empty)
+                }
+                activity.showMessage(msg)
             }
             is DeliverEvent.Copied -> {
                 requireContext().copyToClipboard("卡密", event.content)
@@ -399,40 +437,14 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
             }
             is DeliverEvent.Message -> activity.showMessage(event.text)
             is DeliverEvent.Shipped -> {
-                if (shippingRecordId == event.recordId) shippingDialog?.dismiss()
                 activity.showMessage(getString(R.string.deliver_marked_shipped))
             }
-        }
-    }
-
-    private fun showDeliveryDetail(record: DeliveryRecord) {
-        if (_binding == null || shippingDialog != null) return
-        val db = DialogDeliveryBinding.inflate(layoutInflater)
-        val dialog = MaterialAlertDialogBuilder(requireContext()).setView(db.root).create()
-        db.code.text = record.code
-        db.createdAt.setText(R.string.deliver_detail_hint)
-        db.content.text = record.content
-        db.btnCopy.setOnClickListener {
-            requireContext().copyToClipboard("卡密", record.content)
-            dialog.dismiss()
-        }
-        db.btnMarkShipped.setOnClickListener { confirmMarkShipped(record) }
-        shippingDialog = dialog
-        shippingRecordId = record.id
-        dialog.setOnDismissListener { shippingDialog = null; shippingRecordId = null }
-        dialog.show()
-    }
-
-    private fun confirmMarkShipped(record: DeliveryRecord? = viewModel.uiState.value.currentRecord) {
-        record ?: return
-        MaterialAlertDialogBuilder(requireContext())
-            .setTitle(R.string.deliver_confirm_ship_title)
-            .setMessage(getString(R.string.deliver_confirm_ship_message, record.code))
-            .setNegativeButton(R.string.cancel, null)
-            .setPositiveButton(R.string.deliver_confirm_ship_action) { _, _ ->
-                viewModel.markCurrentShipped(record.id)
+            is DeliverEvent.Undone -> {
+                activity.showMessage(
+                    getString(if (event.expired) R.string.deliver_undone_expired else R.string.deliver_undone)
+                )
             }
-            .show()
+        }
     }
 
     private fun showOverflowMenu(anchor: View) {

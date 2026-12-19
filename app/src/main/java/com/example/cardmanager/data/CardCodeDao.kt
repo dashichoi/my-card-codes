@@ -66,8 +66,14 @@ interface CardCodeDao {
     @Query("UPDATE card_codes SET status = :status, usedAt = :usedAt WHERE id = :id AND status = 'UNUSED' AND (expiresAt IS NULL OR expiresAt > :usedAt)")
     suspend fun markGenerated(id: Long, status: String, usedAt: Long): Int
 
+    @Query("UPDATE card_codes SET status = 'SHIPPED', usedAt = :usedAt, shippedAt = :shippedAt WHERE id = :id AND status = 'UNUSED' AND (expiresAt IS NULL OR expiresAt > :usedAt)")
+    suspend fun markShippedDirect(id: Long, usedAt: Long, shippedAt: Long): Int
+
     @Query("UPDATE card_codes SET status = 'SHIPPED', shippedAt = :shippedAt WHERE id = :id")
     suspend fun markShipped(id: Long, shippedAt: Long): Int
+
+    @Query("UPDATE card_codes SET status = 'UNUSED', usedAt = NULL, shippedAt = NULL WHERE id = :id AND status IN ('GENERATED', 'SHIPPED')")
+    suspend fun revertToUnused(id: Long): Int
 
     @Query("DELETE FROM card_codes WHERE id = :id")
     suspend fun deleteById(id: Long): Int

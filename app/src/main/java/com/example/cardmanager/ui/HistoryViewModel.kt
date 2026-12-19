@@ -8,6 +8,7 @@ import com.example.cardmanager.R
 import com.example.cardmanager.data.CardTypeEntity
 import com.example.cardmanager.data.DeliveryRecord
 import com.example.cardmanager.repository.CardRepository
+import com.example.cardmanager.repository.UndoOutcome
 import com.example.cardmanager.util.CardExpiry
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -105,6 +106,23 @@ class HistoryViewModel(app: Application) : AndroidViewModel(app) {
                 } else _events.emit("记录状态已变化，请刷新后重试")
             } catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (e: Exception) { _events.emit(e.message ?: "确认失败，任务保留，可重试") }
+        }
+    }
+
+    fun undoDelivery(record: DeliveryRecord) {
+        viewModelScope.launch {
+            try {
+                val app = getApplication<Application>()
+                when (val outcome = repository.undoDelivery(record.id)) {
+                    is UndoOutcome.Success -> _events.emit(
+                        app.getString(if (outcome.expired) R.string.deliver_undone_expired else R.string.deliver_undone)
+                    )
+                    UndoOutcome.NotFound -> _events.emit("记录已不存在，请刷新后查看")
+                    UndoOutcome.CardDeleted -> _events.emit("原卡密已从库存删除，无法放回库存")
+                    is UndoOutcome.Failed -> _events.emit(outcome.message)
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) { _events.emit(e.message ?: "撤回失败，请重试") }
         }
     }
 }

@@ -94,25 +94,36 @@
             android:orientation="horizontal">
 
             <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnCopy"
+                android:id="@+id/btnUndoDelivery"
                 style="@style/Widget.CardManager.Button.Outlined"
                 android:layout_width="0dp"
                 android:layout_height="50dp"
                 android:layout_marginEnd="5dp"
                 android:layout_weight="1"
-                android:text="@string/history_detail_copy"
-                app:icon="@drawable/ic_copy" />
+                android:text="@string/deliver_undo"
+                android:textSize="13sp" />
 
             <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnMarkShipped"
+                android:id="@+id/btnCopy"
                 style="@style/Widget.CardManager.Button"
                 android:layout_width="0dp"
                 android:layout_height="50dp"
                 android:layout_marginStart="5dp"
                 android:layout_weight="1"
-                android:text="@string/history_detail_mark_shipped"
+                android:text="@string/history_detail_copy"
                 android:textSize="13sp"
-                app:icon="@drawable/ic_check" />
+                app:icon="@drawable/ic_copy" />
         </LinearLayout>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnMarkShipped"
+            style="@style/Widget.CardManager.Button"
+            android:layout_width="match_parent"
+            android:layout_height="50dp"
+            android:layout_marginTop="10dp"
+            android:text="@string/history_detail_mark_shipped"
+            android:textSize="13sp"
+            android:visibility="gone"
+            app:icon="@drawable/ic_check" />
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>

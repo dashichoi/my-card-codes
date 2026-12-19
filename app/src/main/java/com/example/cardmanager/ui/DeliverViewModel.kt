@@ -14,6 +14,7 @@ import com.example.cardmanager.data.DeliveryRecord
 import com.example.cardmanager.data.TypeStatusCount
 import com.example.cardmanager.repository.CardRepository
 import com.example.cardmanager.repository.DeliverOutcome
+import com.example.cardmanager.repository.UndoOutcome
 import com.example.cardmanager.util.AppPrefs
 import com.example.cardmanager.util.TemplateRenderer
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -58,6 +59,7 @@ data class DeliverUiState(
 sealed interface DeliverEvent {
     data class Generated(val record: DeliveryRecord, val remaining: Int) : DeliverEvent
     data class Shipped(val recordId: Long) : DeliverEvent
+    data class Undone(val code: String, val expired: Boolean) : DeliverEvent
     data class Copied(val content: String) : DeliverEvent
     data class NoStock(val type: String) : DeliverEvent
     data class Message(val text: String) : DeliverEvent
@@ -69,7 +71,7 @@ class DeliverViewModel(app: Application, private val saved: SavedStateHandle) : 
     private val repository: CardRepository = (app as CardManagerApp).repository
     private val prefs: AppPrefs = (app as CardManagerApp).prefs
 
-    private val requestedType = MutableStateFlow(prefs.selectedType)
+    private val requestedType = MutableStateFlow(prefs.selectedTypeOrNull)
     private val busy = MutableStateFlow(false)
     private var selectionRejected: Boolean = saved["selectionRejected"] ?: false
     private val selectedRequest = MutableStateFlow<Pair<String, Long>?>(
@@ -86,11 +88,20 @@ class DeliverViewModel(app: Application, private val saved: SavedStateHandle) : 
     private val _events = MutableSharedFlow<DeliverEvent>(extraBufferCapacity = 4)
     val events = _events.asSharedFlow()
 
-    private val activeType = combine(requestedType, repository.observeTypes()) { requested, types ->
-        val valid = types.firstOrNull { it.key == requested }?.key
+    private val activeType = combine(
+        requestedType,
+        repository.observeTypes(),
+        repository.observeCounts()
+    ) { requested, types, counts ->
+        val valid = requested?.takeIf { key -> types.any { it.key == key } }
+            ?: types.firstOrNull { t ->
+                counts.any { it.type == t.key && it.status == CardStatus.UNUSED && it.count > 0 }
+            }?.key
             ?: types.firstOrNull()?.key
             ?: ""
-        if (valid.isNotEmpty() && valid != requested) prefs.selectedType = valid
+        if (requested != null && valid.isNotEmpty() && valid != requested) {
+            prefs.selectedType = valid
+        }
         valid
     }
 
@@ -147,7 +158,7 @@ class DeliverViewModel(app: Application, private val saved: SavedStateHandle) : 
             else base.candidates.firstOrNull { it.id == requested.second }
         val unavailable = current == null && requested != null && next == null
         val preview = if (conflict) TemplateRenderer.Rendered("本次指定未执行，请先处理待确认发货的卡密", emptyList()) else current?.let {
-            TemplateRenderer.Rendered(it.content, listOf(TemplateRenderer.Segment(it.content)))
+            TemplateRenderer.renderSnapshot(it.content, template?.disclaimer)
         } ?: template?.let { TemplateRenderer.render(it, next?.code ?: EXAMPLE_CODE) }
         val stats = base.types.map { entity ->
             TypeStat(
@@ -179,6 +190,14 @@ class DeliverViewModel(app: Application, private val saved: SavedStateHandle) : 
         requestedType.value = type
     }
 
+    fun syncSelectedTypeFromPrefs() {
+        val saved = prefs.selectedTypeOrNull ?: return
+        if (requestedType.value != saved) {
+            rememberSelection(null)
+            requestedType.value = saved
+        }
+    }
+
     fun selectCard(type: String, id: Long?) {
         selectType(type)
         rememberSelection(id?.let { type to it })
@@ -195,7 +214,7 @@ class DeliverViewModel(app: Application, private val saved: SavedStateHandle) : 
         busy.value = true
         viewModelScope.launch {
             try {
-                when (val outcome = repository.deliver(type, cardId = expectedCardId)) {
+                when (val outcome = repository.deliver(type, cardId = expectedCardId, immediate = true)) {
                     is DeliverOutcome.Success -> {
                         rememberSelection(null)
                         _events.emit(DeliverEvent.Generated(outcome.record, outcome.remaining))
@@ -241,6 +260,27 @@ class DeliverViewModel(app: Application, private val saved: SavedStateHandle) : 
                 throw e
             } catch (e: Exception) {
                 _events.emit(DeliverEvent.Message("确认出库失败，请重试"))
+            } finally {
+                busy.value = false
+            }
+        }
+    }
+
+    fun undoDelivery(recordId: Long) {
+        if (busy.value) return
+        busy.value = true
+        viewModelScope.launch {
+            try {
+                when (val outcome = repository.undoDelivery(recordId)) {
+                    is UndoOutcome.Success -> _events.emit(DeliverEvent.Undone(outcome.code, outcome.expired))
+                    UndoOutcome.NotFound -> _events.emit(DeliverEvent.Message("记录已不存在，请刷新后查看"))
+                    UndoOutcome.CardDeleted -> _events.emit(DeliverEvent.Message("原卡密已从库存删除，无法放回库存"))
+                    is UndoOutcome.Failed -> _events.emit(DeliverEvent.Message(outcome.message))
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _events.emit(DeliverEvent.Message("撤回失败，请重试"))
             } finally {
                 busy.value = false
             }

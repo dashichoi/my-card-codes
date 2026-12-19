@@ -9,22 +9,28 @@
 
     <!-- 发货 -->
     <string name="deliver_title">工作台</string>
-    <string name="deliver_subtitle">先到期先取出，发送后确认已发货</string>
-    <string name="deliver_subtitle_generated">已取出并预留，等待你确认发货</string>
+    <string name="deliver_subtitle">先到期先出库，一键发货并复制文案</string>
+    <string name="deliver_subtitle_generated">历史待确认卡密，可直接确认或撤回放回库存</string>
     <string name="deliver_queue_count">待处理 %1$d 张 · 先到期先取出</string>
-    <string name="deliver_step_waiting">先到期先取出 · 确认后预留并复制</string>
-    <string name="deliver_step_sending">已预留此卡密 · 发给对方后确认</string>
+    <string name="deliver_step_waiting">先到期先出库 · 点击即发货并复制</string>
+    <string name="deliver_step_sending">历史待确认卡密 · 可直接确认或撤回</string>
     <string name="deliver_section">待发送卡密 · %1$s</string>
     <string name="deliver_edit_template">编辑模板</string>
     <string name="deliver_tag_example">示例卡密</string>
     <string name="deliver_tag_generated">当前待确认发货</string>
     <string name="deliver_tag_next">队首 · 待取出</string>
-    <string name="deliver_generate">取出并复制</string>
+    <string name="deliver_generate">发货并复制</string>
     <string name="deliver_generate_empty">%1$s 库存为 0 · 去导入</string>
     <string name="deliver_copy_again">再次复制</string>
-    <string name="deliver_mark_shipped">标记已发货</string>
-    <string name="deliver_note_idle">取出后自行粘贴发送，再标记已发货</string>
-    <string name="deliver_note_generated">再次复制不重复扣卡；发给对方后确认已发货</string>
+    <string name="deliver_mark_shipped">确认已发货</string>
+    <string name="deliver_undo">撤回放回</string>
+    <string name="deliver_undo_title">撤回发货并放回库存？</string>
+    <string name="deliver_undo_message">卡密：%1$s\n\n撤回后将删除本次发货记录，卡密恢复为待取出状态，可重新发货。</string>
+    <string name="deliver_undo_action">撤回放回</string>
+    <string name="deliver_undone">已撤回，卡密已放回待取出库存</string>
+    <string name="deliver_undone_expired">已撤回，该卡密已过期（已归入库存已过期列表）</string>
+    <string name="deliver_note_idle">点击「发货并复制」直接出库并复制；发错可随时撤回放回库存</string>
+    <string name="deliver_note_generated">再次复制不重复扣卡；可一键确认已发货或撤回放回库存</string>
     <string name="deliver_confirm_generate_title">准备发货？</string>
     <string name="deliver_confirm_generate_message">将取出「%1$s」当前预览的卡密，预留并复制文案。自动选卡按先到期优先，无期限排后。\n\n当前还有 %2$d 张可取。自行粘贴发给对方后，再点击「标记已发货」。</string>
     <string name="deliver_confirm_generate_action">取出并复制</string>
@@ -34,7 +40,8 @@
     <string name="deliver_recent">最近记录</string>
     <string name="deliver_example_code">ABCD-1234-EFGH</string>
     <string name="deliver_time_just_now">刚刚生成</string>
-    <string name="deliver_copied">内容已复制，发送后请标记已发货 · 后续可取 %1$d 张</string>
+    <string name="deliver_copied">已发货并复制 · 剩余 %1$d 张</string>
+    <string name="deliver_copied_empty">已发货并复制 · 本类型库存已发完</string>
     <string name="deliver_copied_again">已再次复制</string>
     <string name="deliver_generate_failed">获取卡密失败：%1$s</string>
     <string name="deliver_no_stock">%1$s 已经没有可用的卡密</string>

@@ -67,6 +67,23 @@ object TemplateRenderer {
         )
     }
 
+    /** 将已保存的文案快照拆分还原为展示段落，避免免责声明高亮块样式跳变。 */
+    fun renderSnapshot(fullText: String, disclaimer: String? = null): Rendered {
+        val cleaned = normalize(fullText)
+        val note = disclaimer?.trim().orEmpty()
+        if (note.isNotEmpty() && cleaned.contains(note)) {
+            val parts = cleaned.split(note)
+            val segments = mutableListOf<Segment>()
+            parts.forEachIndexed { index, part ->
+                val trimmed = part.trim('\n', ' ', '\t')
+                if (trimmed.isNotEmpty()) segments += Segment(trimmed, false)
+                if (index < parts.lastIndex) segments += Segment(note, true)
+            }
+            if (segments.isNotEmpty()) return Rendered(cleaned, segments)
+        }
+        return Rendered(cleaned, listOf(Segment(cleaned)))
+    }
+
     private fun dropLinesContaining(text: String, token: String): String =
         text.lineSequence()
             .filterNot { it.contains(token) }

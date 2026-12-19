@@ -53,8 +53,11 @@ class ManualCardUiTest {
             assertNotNull(confirm)
             assertTrue(repo.exportBackup().deliveryRecords.none { it.type == type.key })
             confirm!!.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
-            val record = withTimeout(5_000) { repo.observePendingRecord(type.key).first { it != null } }!!
+            val record = withTimeout(5_000) { repo.observeLatestRecord(type.key).first { it != null } }!!
             assertEquals(second.id, record.cardCodeId)
+            assertEquals(com.example.cardmanager.data.DeliveryStatus.SHIPPED, record.status)
+            assertEquals(com.example.cardmanager.data.CardStatus.SHIPPED,
+                repo.exportBackup().cardCodes.first { it.id == second.id }.status)
             assertEquals(com.example.cardmanager.data.CardStatus.UNUSED,
                 repo.exportBackup().cardCodes.first { it.code == "QA-CHOOSE-FIRST" }.status)
         } finally {
