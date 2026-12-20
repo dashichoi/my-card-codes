@@ -42,7 +42,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
                 android:text="0"
-                android:textColor="@color/hero_on"
+                android:textColor="@color/brand"
                 android:textSize="32sp"
                 android:textStyle="bold" />
 

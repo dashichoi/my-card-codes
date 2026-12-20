@@ -189,18 +189,18 @@ class TemplateFragment : Fragment(R.layout.fragment_template) {
         binding.templateSaveState.text = "文案、类型与本机数据"
         val followerCount = rows.count { it.type != TemplatePolicy.SHARED && (it.inheritContent || it.inheritTutorial || it.inheritDisclaimer) }
 
-        // ① 通用模板 hero 卡：深靛蓝底 + 使用中徽章 + 高亮卡密预览 + 白色主按钮
+        // ① 通用模板 hero 卡：方案 A 极简墨岩白纯白描边卡 + 墨黑主按钮
         val hero = column().apply {
             setPadding(dp(18), dp(16), dp(18), dp(16))
             addView(LinearLayout(requireContext()).apply {
                 gravity = android.view.Gravity.CENTER_VERTICAL
                 addView(TextView(requireContext()).apply {
                     text = "使用中"; textSize = 11.5f; typeface = Typeface.DEFAULT_BOLD
-                    setTextColor(color(R.color.hero_on))
+                    setTextColor(color(R.color.on_brand_container))
                     includeFontPadding = false
                     gravity = android.view.Gravity.CENTER
                     setBackgroundResource(R.drawable.bg_pill)
-                    backgroundTintList = android.content.res.ColorStateList.valueOf(color(R.color.hero_tag_bg))
+                    backgroundTintList = android.content.res.ColorStateList.valueOf(color(R.color.brand_container))
                     setPadding(dp(10), dp(4), dp(10), dp(4))
                 })
                 // 弹性占位，把跟随数推到右侧，两行都按居中竖直对齐
@@ -241,7 +241,8 @@ class TemplateFragment : Fragment(R.layout.fragment_template) {
         }
         body.addView(card(hero).apply {
             setCardBackgroundColor(color(R.color.hero_bg))
-            strokeColor = color(R.color.hero_bg)
+            strokeColor = color(R.color.outline)
+            strokeWidth = dp(1)
         })
 
         // ② 按类型单独设置

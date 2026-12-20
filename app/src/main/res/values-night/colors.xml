@@ -1,52 +1,56 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="brand">#A5B4FC</color>
-    <color name="brand_deep">#C7D2FE</color>
-    <color name="brand_container">#27225A</color>
-    <color name="on_brand_container">#C7D2FE</color>
-    <color name="brand_text_muted">#A5B4FC</color>
+    <!-- 方案 A 深色适配：深曜石底 + 碳灰卡 + 冰白主按钮 + 清蓝强调 -->
+    <color name="brand">#5EA0FF</color>
+    <color name="brand_deep">#8AB9FF</color>
+    <color name="brand_container">#162640</color>
+    <color name="on_brand_container">#9AC4FF</color>
+    <color name="brand_text_muted">#5EA0FF</color>
 
-    <color name="indigo">#A5B4FC</color>
-    <color name="indigo_container">#27225A</color>
-    <color name="indigo_text">#C7D2FE</color>
+    <color name="indigo">#5EA0FF</color>
+    <color name="indigo_container">#162640</color>
+    <color name="indigo_text">#9AC4FF</color>
 
-    <color name="on_primary">#FFFFFF</color>
-    <color name="brand_solid">#4F46E5</color>
-    <color name="on_secondary">#1E1B4B</color>
+    <!-- 深色模式下主按钮反色为冰白 + 墨黑字，清晰高对比 -->
+    <color name="on_primary">#0E1117</color>
+    <color name="brand_solid">#F3F5F8</color>
+    <color name="on_secondary">#0E1117</color>
 
-    <color name="surface">#0F1115</color>
-    <color name="surface_card">#171A21</color>
-    <color name="surface_container">#20242C</color>
-    <color name="outline">#2A2E37</color>
-    <color name="text_primary">#ECEEF2</color>
-    <color name="text_secondary">#9AA0A6</color>
-    <color name="text_tertiary">#7A818A</color>
+    <color name="surface">#0C0E12</color>
+    <color name="surface_card">#151922</color>
+    <color name="surface_container">#1C212D</color>
+    <color name="outline">#242A38</color>
+    <color name="text_primary">#F3F5F8</color>
+    <color name="text_secondary">#949EB0</color>
+    <color name="text_tertiary">#646E82</color>
 
-    <color name="status_unused_text">#7EE0B8</color>
-    <color name="status_unused_bg">#12332A</color>
+    <color name="status_unused_text">#34D399</color>
+    <color name="status_unused_bg">#122B23</color>
     <color name="status_generated_text">#FCD34D</color>
-    <color name="status_generated_bg">#3A2A0C</color>
-    <color name="status_shipped_text">#9AA0A6</color>
-    <color name="status_shipped_bg">#20242C</color>
+    <color name="status_generated_bg">#33270F</color>
+    <color name="status_shipped_text">#949EB0</color>
+    <color name="status_shipped_bg">#1C212D</color>
 
     <color name="amber_text">#FCD34D</color>
     <color name="amber_bg">#33270F</color>
     <color name="amber_line">#6B5220</color>
     <color name="amber_card">#1F1A10</color>
+    <color name="disclaimer_bar">#384152</color>
+    <color name="disclaimer_bg">#191E29</color>
+    <color name="disclaimer_text">#949EB0</color>
 
-    <color name="me_hero">#3B34C4</color>
-    <color name="hero_divider">#33FFFFFF</color>
+    <color name="me_hero">#151922</color>
+    <color name="hero_divider">#242A38</color>
 
-    <!-- 工作台 hero 卡：夜间同样保持深靛蓝底 + 白字 -->
-    <color name="hero_bg">#3B34C4</color>
-    <color name="hero_on">#FFFFFF</color>
-    <color name="hero_warn">#FDE68A</color>
-    <color name="hero_on_dim">#D9DFFF</color>
-    <color name="hero_btn_bg">#FFFFFF</color>
-    <color name="hero_btn_fg">#4338CA</color>
+    <color name="hero_bg">#151922</color>
+    <color name="hero_on">#F3F5F8</color>
+    <color name="hero_warn">#FCD34D</color>
+    <color name="hero_on_dim">#949EB0</color>
+    <color name="hero_btn_bg">#F3F5F8</color>
+    <color name="hero_btn_fg">#0C0E12</color>
 
-    <color name="hero_muted">#2E2A6E</color>
-    <color name="hero_tag_bg">#33FFFFFF</color>
+    <color name="hero_muted">#202634</color>
+    <color name="hero_tag_bg">#202634</color>
 
     <color name="scrim">#99000000</color>
 </resources>

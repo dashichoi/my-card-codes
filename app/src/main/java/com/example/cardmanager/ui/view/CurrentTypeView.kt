@@ -30,46 +30,36 @@ class CurrentTypeView @JvmOverloads constructor(context:Context,attrs:AttributeS
         radius=16*d;cardElevation=0f;strokeWidth=d.toInt().coerceAtLeast(1)
         strokeColor=ContextCompat.getColor(context,R.color.outline)
         setCardBackgroundColor(ContextCompat.getColor(context,R.color.surface_card))
-        isClickable=true;isFocusable=true;minimumHeight=((if(compact)48 else 88)*d).toInt()
+        isClickable=true;isFocusable=true;minimumHeight=((if(compact)44 else 62)*d).toInt()
         val row=LinearLayout(context).apply {
             gravity=Gravity.CENTER_VERTICAL;orientation=LinearLayout.HORIZONTAL
-            val vertical=if(compact)4 else 14
+            val vertical=if(compact)4 else 11
             setPadding((16*d).toInt(),(vertical*d).toInt(),(16*d).toInt(),(vertical*d).toInt())
         }
         row.addView(LinearLayout(context).apply {
             orientation=LinearLayout.VERTICAL
-            addView(TextView(context).apply {
-                text="当前类型";textSize=12f
-                if(compact)visibility=GONE
-                setTextColor(ContextCompat.getColor(context,R.color.text_secondary))
-            })
-            addView(name,LinearLayout.LayoutParams(-1,-2).apply { topMargin=(3*d).toInt() })
+            addView(name,LinearLayout.LayoutParams(-1,-2))
+            addView(count.apply { gravity=Gravity.START },LinearLayout.LayoutParams(-2,-2).apply { topMargin=(2*d).toInt() })
         },LinearLayout.LayoutParams(0,-2,1f))
         row.addView(LinearLayout(context).apply {
-            orientation=LinearLayout.VERTICAL;gravity=Gravity.END
-            addView(count,LinearLayout.LayoutParams(-2,-2).apply { gravity=Gravity.END })
-            // 文字与箭头同一行，箭头笔画撑满图标框，右边缘与上一行严格对齐
-            addView(LinearLayout(context).apply {
-                orientation=LinearLayout.HORIZONTAL
-                gravity=Gravity.END or Gravity.CENTER_VERTICAL
-                setPadding(0,(5*d).toInt(),0,0)
-                addView(TextView(context).apply {
-                    text="切换类型"
-                    textSize=if(compact)12f else 13f
-                    setTypeface(typeface,Typeface.BOLD)
-                    setTextColor(ContextCompat.getColor(context,R.color.brand_deep))
-                    includeFontPadding=false
-                })
-                addView(android.widget.ImageView(context).apply {
-                    setImageResource(R.drawable.ic_chevron_down_edge)
-                    imageTintList=android.content.res.ColorStateList.valueOf(ContextCompat.getColor(context,R.color.brand_deep))
-                    contentDescription=null
-                    scaleType=android.widget.ImageView.ScaleType.FIT_XY
-                    translationY=1f*d
-                },LinearLayout.LayoutParams((11*d).toInt(),(11*d).toInt()).apply {
-                    marginStart=(2*d).toInt();gravity=Gravity.CENTER_VERTICAL
-                })
-            },LinearLayout.LayoutParams(-2,-2).apply { gravity=Gravity.END })
+            orientation=LinearLayout.HORIZONTAL
+            gravity=Gravity.END or Gravity.CENTER_VERTICAL
+            addView(TextView(context).apply {
+                text="切换类型"
+                textSize=if(compact)12f else 13f
+                setTypeface(typeface,Typeface.BOLD)
+                setTextColor(ContextCompat.getColor(context,R.color.brand))
+                includeFontPadding=false
+            })
+            addView(android.widget.ImageView(context).apply {
+                setImageResource(R.drawable.ic_chevron_down_edge)
+                imageTintList=android.content.res.ColorStateList.valueOf(ContextCompat.getColor(context,R.color.brand))
+                contentDescription=null
+                scaleType=android.widget.ImageView.ScaleType.FIT_XY
+                translationY=1f*d
+            },LinearLayout.LayoutParams((11*d).toInt(),(11*d).toInt()).apply {
+                marginStart=(3*d).toInt();gravity=Gravity.CENTER_VERTICAL
+            })
         },LinearLayout.LayoutParams(-2,-2).apply { marginStart=(12*d).toInt() })
         addView(row,LayoutParams(-1,-2))
     }

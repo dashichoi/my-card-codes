@@ -279,7 +279,7 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
             expiry != null -> "到期 ${ExpiryText.format(expiry)}" + if (pending || state.manualSelection) "" else " · 先到期先取出"
             else -> "不设期限"
         }
-        // hero 卡是深靛蓝底，到期文案必须用浅色；只有临近/已到期换成醒目浅黄
+        // 方案 A：极简墨岩白凭证卡，临近/已到期使用醒目琥珀字色，其余用次级灰
         ui.ticketExpiry.setTextColor(ContextCompat.getColor(requireContext(),
             if (CardExpiry.isSoon(expiry, now) || CardExpiry.isExpired(expiry, now)) R.color.hero_warn else R.color.hero_on_dim))
         ui.previewSafetyNote.text = getString(
@@ -292,12 +292,12 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
             CardExpiry.isExpired(expiry, now) -> "已过期"
             CardExpiry.isSoon(expiry, now) -> "24 小时内到期"
             state.manualSelection -> "手动指定"
-            state.nextCard != null -> "自动选择"
+            state.nextCard != null -> "先到期先出"
             else -> "暂无库存"
         }
         val warn = pending || CardExpiry.isSoon(expiry, now) || CardExpiry.isExpired(expiry, now)
-        ui.previewTag.backgroundTintList = ContextCompat.getColorStateList(requireContext(), if (warn) R.color.amber_bg else R.color.brand_container)
-        ui.previewTag.setTextColor(ContextCompat.getColor(requireContext(), if (warn) R.color.amber_text else R.color.brand))
+        ui.previewTag.backgroundTintList = ContextCompat.getColorStateList(requireContext(), if (warn) R.color.amber_bg else R.color.hero_tag_bg)
+        ui.previewTag.setTextColor(ContextCompat.getColor(requireContext(), if (warn) R.color.amber_text else R.color.text_secondary))
     }
 
     private fun renderSegments(rendered: TemplateRenderer.Rendered?, code: String) {
@@ -311,12 +311,12 @@ class DeliverFragment : Fragment(R.layout.fragment_deliver) {
             val textView = TextView(context)
             if (segment.isDisclaimer) {
                 textView.background = ContextCompat.getDrawable(context, R.drawable.bg_disclaimer)
-                textView.setTextColor(ContextCompat.getColor(context, R.color.amber_text))
-                textView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+                textView.setTextColor(ContextCompat.getColor(context, R.color.disclaimer_text))
+                textView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                 textView.typeface = Typeface.DEFAULT
                 textView.setPadding(
-                    (8 * density).toInt(), (6 * density).toInt(),
-                    (8 * density).toInt(), (6 * density).toInt()
+                    (14 * density).toInt(), (6 * density).toInt(),
+                    (10 * density).toInt(), (6 * density).toInt()
                 )
                 textView.text = segment.text
             } else {

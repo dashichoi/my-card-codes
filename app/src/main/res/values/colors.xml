@@ -1,60 +1,63 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 品牌与类型（语义 token：brand = primary，brand_container = primary-container） -->
-    <color name="brand">#4F46E5</color>
-    <color name="brand_deep">#4338CA</color>
-    <color name="brand_container">#EEEDFE</color>
-    <color name="on_brand_container">#3730A3</color>
-    <color name="brand_text_muted">#4F46E5</color>
+    <!-- 方案 A · 极简墨岩白：清蓝数据强调 + 墨黑主行动按钮 + 冷灰底与纯白卡 -->
+    <color name="brand">#0A66FF</color>
+    <color name="brand_deep">#0050D8</color>
+    <color name="brand_container">#EBF3FF</color>
+    <color name="on_brand_container">#0046B8</color>
+    <color name="brand_text_muted">#0A66FF</color>
 
-    <color name="indigo">#4F46E5</color>
-    <color name="indigo_container">#EEEDFE</color>
-    <color name="indigo_text">#3730A3</color>
+    <color name="indigo">#0A66FF</color>
+    <color name="indigo_container">#EBF3FF</color>
+    <color name="indigo_text">#0046B8</color>
 
+    <!-- 主行动按钮实底：深墨黑 + 纯白字，克制利落 -->
     <color name="on_primary">#FFFFFF</color>
-    <!-- 固定的品牌实底色：作背景/图标用，两种模式一致，避免夜间反色不可读 -->
-    <color name="brand_solid">#4F46E5</color>
+    <color name="brand_solid">#14171F</color>
     <color name="on_secondary">#FFFFFF</color>
 
     <!-- 表面与文字 -->
-    <color name="surface">#F7F7F9</color>
+    <color name="surface">#F4F5F7</color>
     <color name="surface_card">#FFFFFF</color>
-    <color name="surface_container">#F1F2F4</color>
-    <color name="outline">#E7E9ED</color>
-    <color name="text_primary">#111318</color>
-    <color name="text_secondary">#6B7280</color>
-    <color name="text_tertiary">#9AA0A6</color>
+    <color name="surface_container">#F7F8FA</color>
+    <color name="outline">#E6E8EE</color>
+    <color name="text_primary">#11141B</color>
+    <color name="text_secondary">#667085</color>
+    <color name="text_tertiary">#98A2B3</color>
     <color name="white">#FFFFFF</color>
     <color name="black">#000000</color>
 
     <!-- 状态：可用绿 / 待确认琥珀 / 已发货中性灰 -->
-    <color name="status_unused_text">#15803D</color>
-    <color name="status_unused_bg">#E9F9F0</color>
+    <color name="status_unused_text">#117A4B</color>
+    <color name="status_unused_bg">#EBF9F1</color>
     <color name="status_generated_text">#B45309</color>
     <color name="status_generated_bg">#FEF3C7</color>
-    <color name="status_shipped_text">#6B7280</color>
-    <color name="status_shipped_bg">#F1F2F4</color>
+    <color name="status_shipped_text">#667085</color>
+    <color name="status_shipped_bg">#F2F4F7</color>
 
-    <!-- 免责声明 / 待发货卡面 -->
-    <color name="amber_text">#8A4207</color>
-    <color name="amber_bg">#FEF3C7</color>
-    <color name="amber_line">#F3D9A4</color>
+    <!-- 临期提示与免责声明（免责声明已改为左侧细竖线 + 低饱和灰，不再大黄块） -->
+    <color name="amber_text">#9A4C0B</color>
+    <color name="amber_bg">#FFF7E6</color>
+    <color name="amber_line">#F0D7A7</color>
     <color name="amber_card">#FFFDF7</color>
+    <color name="disclaimer_bar">#D0D5DD</color>
+    <color name="disclaimer_bg">#F8F9FB</color>
+    <color name="disclaimer_text">#667085</color>
 
-    <color name="me_hero">#4F46E5</color>
-    <color name="hero_divider">#33FFFFFF</color>
+    <!-- 凭证主卡与「我的」统计卡：方案 A 纯白描边卡片，彻底去紫底套娃 -->
+    <color name="me_hero">#FFFFFF</color>
+    <color name="hero_divider">#E6E8EE</color>
 
-    <!-- 工作台 hero 卡：两种模式都保持深靛蓝底 + 白字，避免夜间模式反色不可读 -->
-    <color name="hero_bg">#4F46E5</color>
-    <color name="hero_on">#FFFFFF</color>
-    <color name="hero_warn">#FDE68A</color>
-    <color name="hero_on_dim">#E7EAFF</color>
-    <color name="hero_btn_bg">#FFFFFF</color>
-    <color name="hero_btn_fg">#4338CA</color>
+    <color name="hero_bg">#FFFFFF</color>
+    <color name="hero_on">#11141B</color>
+    <color name="hero_warn">#B45309</color>
+    <color name="hero_on_dim">#667085</color>
+    <color name="hero_btn_bg">#14171F</color>
+    <color name="hero_btn_fg">#FFFFFF</color>
 
-    <color name="hero_muted">#DDE0FB</color>
-    <color name="hero_tag_bg">#33FFFFFF</color>
+    <color name="hero_muted">#F2F4F7</color>
+    <color name="hero_tag_bg">#F2F4F7</color>
 
     <color name="scrim">#66081411</color>
-    <color name="ic_launcher_background">#4F46E5</color>
+    <color name="ic_launcher_background">#14171F</color>
 </resources>
