@@ -1,6 +1,29 @@
 # 卡密管家（CardManager）
 
-小米 14 上使用的本地卡密管理 App：管理多种类型、批次与有效期，优先取出最先到期的卡密，生成文案并复制，保留发货记录与文案快照。完全离线，不需要联网权限。
+纯离线 Android 本地卡密管理与发货助手：管理多种类型、批次与有效期，优先取出最先到期的卡密，一键发货并复制文案，误发随时撤回，保留发货记录与文案快照。**完全离线，不需要联网权限，不上传任何卡密数据。**
+
+![卡密管家 v2.1.16 宣传横幅](docs/promo/09-banner.png)
+
+## 界面展示（v2.1.16 · 极简墨岩白）
+
+全套宣传图见 [`docs/promo/`](docs/promo/)（含 16:9 横幅、9:16 竖版封面、五页浅/深色对比与深色模式专场）。
+
+| 工作台（一步直发 · 随时撤回） | 库存管理（状态与批次筛选） | 快捷内容（常用话术与图片） |
+| --- | --- | --- |
+| ![工作台](docs/promo/02-workbench.png) | ![库存](docs/promo/03-inventory.png) | ![快捷内容](docs/promo/04-quick.png) |
+
+| 模板维护（通用 + 类型独立） | 我的（记录与本地备份） | 深色模式（曜石黑适配） |
+| --- | --- | --- |
+| ![模板](docs/promo/05-template.png) | ![我的](docs/promo/06-me.png) | ![深色模式](docs/promo/07-dark-mode.png) |
+
+<details>
+<summary>查看更多宣传图（全流程总览 / 竖版封面）</summary>
+
+| 五页全流程总览 | 竖版宣传封面 |
+| --- | --- |
+| ![全流程总览](docs/promo/08-all-pages.png) | ![竖版封面](docs/promo/01-cover.png) |
+
+</details>
 
 - 包名：`com.example.cardmanager`
 - 版本：2.1.16（versionCode 41）
@@ -91,7 +114,7 @@
 - 数据库 v4 → v5 仅新增继承标记，备份格式 v5 保留通用模板和字段设置，仍兼容旧备份。
 - 验证：30 项单元测试、32 项 Android 15 模拟器设备测试通过；已在小米 14 上保留数据覆盖安装 1.4.1。
 
-详见 [1.4.0 更新](docs/release-1.4.0.md)、[1.4.1 更新](docs/release-1.4.1.md)；[只读预览](docs/screenshots/template-v141/readonly.png)、[自动内容说明](docs/screenshots/template-v141/automatic-content.png)。
+详见 [1.4.0 更新](docs/release-1.4.0.md)、[1.4.1 更新](docs/release-1.4.1.md)。
 
 ### 1.1.0 更新
 
@@ -119,20 +142,6 @@
 - 生成卡密、标记已发货都有二次确认弹窗，避免误触扣卡或误改状态。
 - 一张卡密最多一条发货记录（`card_code_id` 唯一索引）。
 - 升级安装（相同包名 + 相同签名 + `versionCode` 递增）不会清空本地数据。
-
-## 界面
-
-设计规范：[`docs/design-system.md`](docs/design-system.md)；设计稿：[`docs/mockups/screens.png`](docs/mockups/screens.png)。
-
-实机截图：[`docs/screenshots/`](docs/screenshots/)
-
-| 发货 | 生成确认 | 快捷复制 | 历史 |
-| --- | --- | --- | --- |
-| ![发货](docs/screenshots/01-deliver.png) | ![确认](docs/screenshots/02-confirm.png) | ![快捷复制](docs/screenshots/04-quick.png) | ![历史](docs/screenshots/05-history.png) |
-
-| 库存 | 模板 | 类型名称 | 深色模式 |
-| --- | --- | --- | --- |
-| ![库存](docs/screenshots/03-inventory.png) | ![模板](docs/screenshots/06-template.png) | ![类型名称](docs/screenshots/07-type-names.png) | ![深色](docs/screenshots/08-dark.png) |
 
 ## 技术栈
 
