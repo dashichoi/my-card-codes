@@ -4,7 +4,7 @@
 
 ![卡密管家 v2.1.16 宣传横幅](docs/promo/09-banner.png)
 
-> **直接下载安装（Android 8.0+）**：前往 [GitHub Releases 最新版本](https://github.com/dashichoi/my-card-codes/releases/latest) 下载 `卡密管家-2.1.16-release.apk`（APK 直装，纯本地离线，无需账号）。
+> **直接下载安装（Android 8.0+）**：前往 [GitHub Releases 最新版本](https://github.com/dashichoi/my-card-codes/releases/latest) 下载 `CardManager-2.1.16-release.apk`（APK 直装，纯本地离线，无需账号）。
 
 ## 界面展示（v2.1.16 · 极简墨岩白）
 
