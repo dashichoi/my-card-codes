@@ -4,6 +4,8 @@
 
 ![卡密管家 v2.1.16 宣传横幅](docs/promo/09-banner.png)
 
+> **直接下载安装（Android 8.0+）**：前往 [GitHub Releases 最新版本](https://github.com/dashichoi/my-card-codes/releases/latest) 下载 `卡密管家-2.1.16-release.apk`（APK 直装，纯本地离线，无需账号）。
+
 ## 界面展示（v2.1.16 · 极简墨岩白）
 
 全套宣传图见 [`docs/promo/`](docs/promo/)（含 16:9 横幅、9:16 竖版封面、五页浅/深色对比与深色模式专场）。
@@ -29,7 +31,7 @@
 - 版本：2.1.16（versionCode 41）
 - 最低系统：Android 8.0（minSdk 26）
 - 目标：Android 15（targetSdk 35），已在 400×890dp / Android 15 模拟器上验证；小米 14 真机安装见「已知限制」
-- 安装包：运行 `./gradlew :app:assembleRelease`，产物为 `app/build/outputs/apk/release/app-release.apk`。
+- 安装包：直接下载 [GitHub Releases](https://github.com/dashichoi/my-card-codes/releases/latest)，或本地运行 `./gradlew :app:assembleRelease`（产物为 `app/build/outputs/apk/release/app-release.apk`）。
 - 使用问题 / 版本更新：扫码加入 QQ 群 1022494681（见文末）
 
 ### 2.1.16 更新
